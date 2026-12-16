@@ -15,12 +15,13 @@ import type {
     OrderStatus,
     Plan,
     PlanCatalog,
+    PlanSource,
     WebhookOutcome,
 } from "./types.js";
 
 export interface BillingServiceDependencies {
     providers: PaymentProvider[];
-    plans: PlanCatalog;
+    plans: PlanSource;
     repository: BillingRepository;
     hooks: BillingHooks;
     logger: BillingLogger;
@@ -50,12 +51,12 @@ export class BillingService {
         this.defaultProvider = dependencies.providers[0];
     }
 
-    listPlans(): PlanCatalog {
-        return this.dependencies.plans;
+    async listPlans(): Promise<PlanCatalog> {
+        return await this.dependencies.plans.listPlans();
     }
 
     async createCheckout({ customer, planId, providerName }: CheckoutRequest): Promise<CheckoutSession> {
-        const plan = this.findPlan(planId);
+        const plan = await this.findPlan(planId);
         const provider = providerName ? this.findProvider(providerName) : this.defaultProvider;
         const orderId = randomUUID();
 
@@ -63,12 +64,13 @@ export class BillingService {
             amountMinor: plan.amountMinor,
             currency: plan.currency,
             receipt: orderId,
-            notes: { billingOrderId: orderId, planId, customerId: customer.id },
+            notes: { billingOrderId: orderId, planId, customerId: customer.id, ...(plan.appId ? { appId: plan.appId } : {}) },
             customer,
         });
 
         await this.dependencies.repository.createOrder({
             id: orderId,
+            appId: plan.appId ?? null,
             provider: provider.name,
             providerOrderId: providerOrder.providerOrderId,
             customerId: customer.id,
@@ -243,8 +245,8 @@ export class BillingService {
         this.dependencies.logger.info("billing payment refunded", { orderId: order.id, refundedAmountMinor });
     }
 
-    private findPlan(planId: string): Plan {
-        const plan = this.dependencies.plans[planId];
+    private async findPlan(planId: string): Promise<Plan> {
+        const plan = await this.dependencies.plans.findPlan(planId);
         if (!plan) {
             throw new BillingError("unknown_plan", `Plan "${planId}" does not exist`);
         }

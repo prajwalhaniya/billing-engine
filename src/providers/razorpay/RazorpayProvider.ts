@@ -35,7 +35,11 @@ export class RazorpayProvider implements PaymentProvider {
                 order_id: razorpayOrder.id,
                 amount: amountMinor,
                 currency,
-                prefill: { email: customer.email, ...(customer.name ? { name: customer.name } : {}) },
+                prefill: {
+                    email: customer.email,
+                    ...(customer.name ? { name: customer.name } : {}),
+                    ...(customer.phone ? { contact: customer.phone } : {}),
+                },
             },
         };
     }

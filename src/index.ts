@@ -7,6 +7,8 @@ export type * from "./providers/PaymentProvider.js";
 export { BillingEvent, BillingOrder, billingEntities } from "./data-access/entities.js";
 export {
     ADD_CUSTOMER_AND_ACCESS_COLUMNS_SQL,
+    ADD_ORDER_APP_ID_SQL,
+    AddOrderAppId1766016000000,
     AddCustomerAndAccessColumns1765929600000,
     BILLING_TABLES_SQL,
     CREATE_BILLING_TABLES_SQL,
@@ -16,4 +18,7 @@ export {
 } from "./data-access/schema.js";
 export { TypeOrmBillingRepository } from "./data-access/TypeOrmBillingRepository.js";
 export { computeCustomerSubscription } from "./domain/customerSubscription.js";
+export { createCatalogPlanSource } from "./domain/catalogPlanSource.js";
 export type { CustomerResolver } from "./entry-points/http/checkoutRouter.js";
+
+export { APP_WEBHOOK_SIGNATURE_HEADER, signAppWebhook, verifyAppWebhook } from "./hub/appWebhookSignature.js";

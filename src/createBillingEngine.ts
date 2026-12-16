@@ -4,6 +4,7 @@ import { z } from "zod";
 import { TypeOrmBillingRepository } from "./data-access/TypeOrmBillingRepository.js";
 import { createDefaultLogger } from "./defaultLogger.js";
 import { BillingService } from "./domain/BillingService.js";
+import { createCatalogPlanSource } from "./domain/catalogPlanSource.js";
 import { BillingError } from "./domain/errors.js";
 import type { BillingHooks, BillingLogger, PlanCatalog } from "./domain/types.js";
 import { createCheckoutRouter, type CustomerResolver } from "./entry-points/http/checkoutRouter.js";
@@ -42,7 +43,7 @@ export function createBillingEngine(options: BillingEngineOptions): BillingEngin
 
     const service = new BillingService({
         providers: options.providers,
-        plans: options.plans,
+        plans: createCatalogPlanSource(options.plans),
         repository: new TypeOrmBillingRepository(options.dataSource),
         hooks: options.hooks ?? {},
         logger,

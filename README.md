@@ -15,7 +15,32 @@ Each payment provider connects through one adapter interface. billing-engine con
 
 The full documentation is in [`docs/`](docs/README.md). All documents use ASD-STE100 Simplified Technical English.
 
-## Quick start
+billing-engine has two modes:
+
+| Mode | Use it when | Start here |
+|---|---|---|
+| Self-hosted hub | You have many applications. You want one payment service and one dashboard for all of them. | [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) |
+| Library | You have one Express application. You want payments inside that application. | The library quick start below |
+
+## Self-hosted hub quick start
+
+1. Install Node.js 20 or higher, Yarn 1, and PostgreSQL 13 or higher.
+2. Copy `.env.example` to `.env`.
+3. Set `DATABASE_URL`, `PUBLIC_URL`, `SESSION_SECRET`, and the three `RAZORPAY_*` variables.
+4. Start the hub:
+
+    ```bash
+    ./start.sh prod
+    ```
+
+5. Open `PUBLIC_URL` and create the admin account.
+6. Create an app and a plan. Then share the pricing page, or call the `/v1` API from your application.
+
+For development, run `./start.sh`. It starts the backend and the dashboard together. Open `http://127.0.0.1:5173`. Press **Ctrl+C** to stop both.
+
+Refer to [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) for all procedures.
+
+## Library quick start
 
 Do these steps in the root directory of your application.
 

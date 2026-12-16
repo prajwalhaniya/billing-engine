@@ -35,8 +35,8 @@ export function createCheckoutRouter(
     const router = express.Router();
     router.use(express.json({ limit: "10kb" }));
 
-    router.get("/plans", (_request, response) => {
-        response.json({ plans: service.listPlans() });
+    router.get("/plans", async (_request, response) => {
+        response.json({ plans: await service.listPlans() });
     });
 
     router.get("/me", async (request, response) => {

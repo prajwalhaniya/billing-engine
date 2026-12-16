@@ -3,6 +3,7 @@ import type { EntityManager } from "typeorm";
 import type { BillingEvent, BillingOrder } from "../src/data-access/entities.js";
 import type { BillingRepository, LockedOrder, NewBillingOrder } from "../src/domain/BillingRepository.js";
 import { BillingService, type BillingServiceDependencies } from "../src/domain/BillingService.js";
+import { createCatalogPlanSource } from "../src/domain/catalogPlanSource.js";
 import { BillingError } from "../src/domain/errors.js";
 import type { BillingCustomer, BillingLogger } from "../src/domain/types.js";
 import type {
@@ -158,10 +159,10 @@ export function createTestBillingService(overrides: Partial<BillingServiceDepend
     const repository = new InMemoryBillingRepository();
     const service = new BillingService({
         providers: [provider],
-        plans: {
+        plans: createCatalogPlanSource({
             pro: { amountMinor: 1499, currency: "INR", durationDays: 30 },
             lifetime: { amountMinor: 49999, currency: "INR" },
-        },
+        }),
         repository,
         hooks: {},
         logger: silentLogger,

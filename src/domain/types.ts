@@ -11,6 +11,7 @@ export type BillingEventType =
     | "ignored";
 
 export interface Plan {
+    appId?: string;
     amountMinor: number;
     currency: string;
     description?: string;
@@ -19,10 +20,16 @@ export interface Plan {
 
 export type PlanCatalog = Record<string, Plan>;
 
+export interface PlanSource {
+    findPlan(planId: string): Promise<Plan | undefined>;
+    listPlans(): Promise<PlanCatalog>;
+}
+
 export interface BillingCustomer {
     id: string;
     email: string;
     name?: string;
+    phone?: string;
 }
 
 export interface CheckoutRequest {

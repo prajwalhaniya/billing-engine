@@ -5,6 +5,7 @@ import type { ProviderWebhookEvent } from "../providers/PaymentProvider.js";
 export type NewBillingOrder = Pick<
     BillingOrder,
     | "id"
+    | "appId"
     | "provider"
     | "providerOrderId"
     | "customerId"

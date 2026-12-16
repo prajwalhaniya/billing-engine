@@ -12,7 +12,7 @@ import {
 } from "typeorm";
 import type { BillingEventType, OrderStatus } from "../domain/types.js";
 
-const bigintAsNumber: ValueTransformer = {
+export const bigintAsNumber: ValueTransformer = {
     to: (amount: number) => amount,
     from: (storedAmount: string | null) => (storedAmount === null ? null : Number(storedAmount)),
 };
@@ -24,6 +24,10 @@ const bigintAsNumber: ValueTransformer = {
 export class BillingOrder {
     @PrimaryColumn("uuid")
     id!: string;
+
+    @Index("billing_orders_app_id_idx")
+    @Column("uuid", { name: "app_id", nullable: true })
+    appId!: string | null;
 
     @Column("varchar", { length: 32 })
     provider!: string;
