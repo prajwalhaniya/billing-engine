@@ -9,6 +9,7 @@ Find the problem in the table. Then do the corrective action.
 | The application stops with `Missing Razorpay environment variables`. | One or more variables are not set when the application imports `billing.ts`. | Set the variables in `.env`. Start the application with `node -r dotenv/config`. Refer to [02-installation.md](02-installation.md#procedure-5-set-the-environment-variables). |
 | The application stops with `createBillingEngine needs at least one payment provider`. | The `providers` list is empty. | Add an adapter to `providers`. |
 | The application stops with `Provider names must be unique`. | Two adapters have the same name. | Remove one of the adapters. |
+| A checkout request returns `422 customer_email_required`. | `resolveCustomer` returned no email address, or an email address that is not valid. | Make sure that the function reads the email address of the signed-in user. Make sure that each user has an email address. |
 | The application stops with `Plans must be a non-empty map`. | The `plans` object is empty, or a plan is not valid. | Make sure that each `amountMinor` is a positive integer. Make sure that each `currency` has three letters. |
 | The first request fails with `No metadata for "BillingOrder" was found`. | The `DataSource` does not contain the billing entities. | Add `...billingEntities` to the `entities` list. |
 | The first request fails with `relation "billing_orders" does not exist`. | The database does not contain the billing tables. | Apply the schema. Refer to [02-installation.md](02-installation.md#procedure-3-create-the-database-tables). |
@@ -17,7 +18,7 @@ Find the problem in the table. Then do the corrective action.
 
 | Problem | Cause | Corrective action |
 |---|---|---|
-| `POST /orders` returns `401`. | `resolveCustomerId` returned `undefined`. | Mount the checkout router after the authentication middleware. Make sure that the function reads the correct property. |
+| `POST /orders` returns `401`. | `resolveCustomer` returned `undefined`, or a customer with no `id`. | Mount the checkout router after the authentication middleware. Make sure that the function reads the correct property. |
 | `POST /orders` returns `400` with `unknown_plan`. | The plan ID is not in `plans`. | Use a plan ID from `GET /plans`. |
 | `POST /orders` returns `404` with `unknown_provider`. | The `provider` field has a name that no adapter has. | Remove the `provider` field, or use a configured name. |
 | `POST /orders` returns `502`. | Razorpay rejected the request. | Look at the `cause` in the error log. Make sure that the key ID and the key secret are correct. |

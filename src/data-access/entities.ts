@@ -20,6 +20,7 @@ const bigintAsNumber: ValueTransformer = {
 @Entity("billing_orders")
 @Index("billing_orders_provider_order_uq", ["provider", "providerOrderId"], { unique: true })
 @Check("billing_orders_amount_minor_check", `"amount_minor" > 0`)
+@Check("billing_orders_access_duration_days_check", `"access_duration_days" > 0`)
 export class BillingOrder {
     @PrimaryColumn("uuid")
     id!: string;
@@ -37,8 +38,18 @@ export class BillingOrder {
     @Column("varchar", { name: "customer_id" })
     customerId!: string;
 
+    @Index("billing_orders_customer_email_idx")
+    @Column("varchar", { name: "customer_email", nullable: true })
+    customerEmail!: string | null;
+
+    @Column("varchar", { name: "customer_name", nullable: true })
+    customerName!: string | null;
+
     @Column("varchar", { name: "plan_id" })
     planId!: string;
+
+    @Column("integer", { name: "access_duration_days", nullable: true })
+    accessDurationDays!: number | null;
 
     @Column("bigint", { name: "amount_minor", transformer: bigintAsNumber })
     amountMinor!: number;

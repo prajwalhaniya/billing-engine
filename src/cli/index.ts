@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { CREATE_BILLING_TABLES_SQL } from "../data-access/schema.js";
+import { BILLING_TABLES_SQL } from "../data-access/schema.js";
 import { renderBillingModule } from "./billingModuleTemplate.js";
 import { PROVIDER_SCAFFOLDS, type ProviderScaffold } from "./providerScaffolds.js";
 
@@ -24,7 +24,7 @@ async function main(): Promise<void> {
 
     const [command] = positionals;
     if (command === "sql") {
-        process.stdout.write(`${CREATE_BILLING_TABLES_SQL}\n`);
+        process.stdout.write(`${BILLING_TABLES_SQL}\n`);
         return;
     }
     if (command === "init") {
@@ -54,7 +54,7 @@ async function initProject({ scaffold, outputDirectory, dataSourceImportPath, ov
     const modulePath = path.join(outputDirectory, "billing.ts");
     const sqlPath = path.join(outputDirectory, "billing-tables.sql");
     await writeUnlessExists(modulePath, renderBillingModule({ scaffold, dataSourceImportPath }), overwrite);
-    await writeUnlessExists(sqlPath, `${CREATE_BILLING_TABLES_SQL}\n`, overwrite);
+    await writeUnlessExists(sqlPath, `${BILLING_TABLES_SQL}\n`, overwrite);
     const addedEnvKeys = await appendMissingEnvKeys(path.resolve(".env.example"), scaffold.envKeys);
 
     console.log(`

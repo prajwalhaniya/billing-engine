@@ -14,12 +14,19 @@ export interface Plan {
     amountMinor: number;
     currency: string;
     description?: string;
+    durationDays?: number;
 }
 
 export type PlanCatalog = Record<string, Plan>;
 
+export interface BillingCustomer {
+    id: string;
+    email: string;
+    name?: string;
+}
+
 export interface CheckoutRequest {
-    customerId: string;
+    customer: BillingCustomer;
     planId: string;
     providerName?: string;
 }
@@ -31,6 +38,21 @@ export interface CheckoutSession {
     amountMinor: number;
     currency: string;
     checkoutParams: Record<string, unknown>;
+}
+
+export type SubscriptionStatus = "active" | "expired" | "none";
+
+export interface CustomerSubscription {
+    status: SubscriptionStatus;
+    planId: string | null;
+    orderId: string | null;
+    startsAt: Date | null;
+    expiresAt: Date | null;
+}
+
+export interface CustomerSubscriptionMatch {
+    customerId: string;
+    subscription: CustomerSubscription;
 }
 
 export interface PaymentHookContext {

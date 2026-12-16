@@ -45,6 +45,7 @@ describe("RazorpayProvider.createOrder", () => {
             currency: "INR",
             receipt: "receipt_1",
             notes: { planId: "pro" },
+            customer: { id: "user_1", email: "asha@example.com", name: "Asha" },
         });
 
         assert.deepEqual(sentOrders, [{ amount: 1499, currency: "INR", receipt: "receipt_1", notes: { planId: "pro" } }]);
@@ -53,6 +54,7 @@ describe("RazorpayProvider.createOrder", () => {
             order_id: "order_rzp_1",
             amount: 1499,
             currency: "INR",
+            prefill: { email: "asha@example.com", name: "Asha" },
         });
     });
 
@@ -61,7 +63,7 @@ describe("RazorpayProvider.createOrder", () => {
         const provider = createProvider({ createOrder: async () => Promise.reject(razorpayRejection) });
 
         await assert.rejects(
-            provider.createOrder({ amountMinor: 1, currency: "INR", receipt: "r", notes: {} }),
+            provider.createOrder({ amountMinor: 1, currency: "INR", receipt: "r", notes: {}, customer: { id: "u", email: "u@example.com" } }),
             (error: Error & { code?: string }) => error.code === "provider_request_failed" && error.cause === razorpayRejection,
         );
     });

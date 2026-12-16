@@ -9,7 +9,7 @@
 | `dataSource` | TypeORM `DataSource` | Yes | None | The database connection. It must contain `billingEntities`. |
 | `providers` | `PaymentProvider[]` | Yes | None | The payment providers. The first provider is the default provider. |
 | `plans` | `PlanCatalog` | Yes | None | The plans that customers can buy. |
-| `resolveCustomerId` | Function | Yes | None | Returns the customer ID for a request. |
+| `resolveCustomer` | Function | Yes | None | Returns the customer for a request: the ID, the email address, and an optional name. |
 | `hooks` | `BillingHooks` | No | No hooks | The functions that billing-engine calls after a status change. |
 | `logger` | `BillingLogger` | No | A winston logger that writes JSON to the console | The logger for billing-engine messages. |
 | `captureAuthorizedPayments` | `boolean` | No | `false` | Captures each authorized payment. |
@@ -23,6 +23,7 @@
 - The `plans` object is empty.
 - A plan amount is not a positive integer.
 - A currency code does not have three letters.
+- A plan `durationDays` value is not a positive integer.
 
 ## providers
 
@@ -48,8 +49,9 @@ The name of the adapter sets the webhook path. For example, the `razorpay` adapt
 
 ```ts
 plans: {
-    pro: { amountMinor: 1499, currency: "INR", description: "Pro plan" },
-    premium: { amountMinor: 9999, currency: "INR", description: "Premium plan" },
+    pro: { amountMinor: 1499, currency: "INR", description: "Pro plan, 30 days", durationDays: 30 },
+    premium: { amountMinor: 9999, currency: "INR", description: "Premium plan, 1 year", durationDays: 365 },
+    lifetime: { amountMinor: 49999, currency: "INR", description: "Lifetime access" },
 },
 ```
 
@@ -58,18 +60,40 @@ plans: {
 | `amountMinor` | Positive integer | Yes | The price in minor units. 1499 INR minor units are equal to 14.99 rupees. |
 | `currency` | Three-letter ISO 4217 code | Yes | The currency of the price. |
 | `description` | `string` | No | A text for the frontend. |
+| `durationDays` | Positive integer | No | The number of days of access that one payment gives. If you do not give it, the access does not expire. |
+
+billing-engine stores `durationDays` on each order when it creates the order. If you change a plan later, the orders that exist keep their duration.
+
+### Access periods
+
+`GET /api/billing/me` calculates the subscription of the customer from the paid orders. These rules apply:
+
+- An access period starts on the payment date. It continues for `durationDays` days.
+- If the customer pays again before the current period ends, the new period starts at the end of the current period. The customer does not lose days.
+- A plan without `durationDays` gives lifetime access.
+- If a timed period is active at the same time as lifetime access, the response shows the timed plan.
+- An order that is fully refunded does not give access.
 
 The client sends only the plan ID. The client cannot send an amount. This stops a customer who tries to pay a lower price.
 
-## resolveCustomerId
+## resolveCustomer
 
-billing-engine calls this function for each checkout request. The function gets the Express request. It returns the customer ID, or `undefined`.
+billing-engine calls this function for each checkout request. The function gets the Express request. It returns the signed-in customer, or `undefined`.
 
 ```ts
-resolveCustomerId: (request) => request.user?.userId,
+resolveCustomer: (request) =>
+    request.user && { id: request.user.userId, email: request.user.email, name: request.user.name },
 ```
 
-If the function returns `undefined`, billing-engine sends a `401` response. The function can be `async`.
+| Field | Necessary | Function |
+|---|---|---|
+| `id` | Yes | The customer ID. billing-engine stores it on each order. |
+| `email` | Yes | The email address of the customer. billing-engine stores it on each order in lowercase, and gives it to the payment provider. |
+| `name` | No | The name of the customer. If the name is not valid, billing-engine ignores it. |
+
+If the function returns `undefined`, or a customer with no `id`, billing-engine sends a `401` response. If the email address is missing or not valid, billing-engine sends a `422 customer_email_required` response. The function can be `async`.
+
+CAUTION: Get the email address from the session of the signed-in user. Do not get it from the request body or the query string. If you do, a customer can put the email address of a different person on an order.
 
 ## hooks
 

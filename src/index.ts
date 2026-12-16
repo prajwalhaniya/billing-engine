@@ -6,10 +6,14 @@ export type * from "./domain/types.js";
 export type * from "./providers/PaymentProvider.js";
 export { BillingEvent, BillingOrder, billingEntities } from "./data-access/entities.js";
 export {
+    ADD_CUSTOMER_AND_ACCESS_COLUMNS_SQL,
+    AddCustomerAndAccessColumns1765929600000,
+    BILLING_TABLES_SQL,
     CREATE_BILLING_TABLES_SQL,
     CreateBillingTables1765843200000,
     DROP_BILLING_TABLES_SQL,
     billingMigrations,
 } from "./data-access/schema.js";
 export { TypeOrmBillingRepository } from "./data-access/TypeOrmBillingRepository.js";
-export type { CustomerIdResolver } from "./entry-points/http/checkoutRouter.js";
+export { computeCustomerSubscription } from "./domain/customerSubscription.js";
+export type { CustomerResolver } from "./entry-points/http/checkoutRouter.js";

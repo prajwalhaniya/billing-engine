@@ -4,7 +4,16 @@ import type { ProviderWebhookEvent } from "../providers/PaymentProvider.js";
 
 export type NewBillingOrder = Pick<
     BillingOrder,
-    "id" | "provider" | "providerOrderId" | "customerId" | "planId" | "amountMinor" | "currency"
+    | "id"
+    | "provider"
+    | "providerOrderId"
+    | "customerId"
+    | "customerEmail"
+    | "customerName"
+    | "planId"
+    | "accessDurationDays"
+    | "amountMinor"
+    | "currency"
 >;
 
 export interface LockedOrder {
@@ -16,6 +25,9 @@ export interface LockedOrder {
 export interface BillingRepository {
     createOrder(newOrder: NewBillingOrder): Promise<BillingOrder>;
     findCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder | null>;
+    listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]>;
+    findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]>;
+    findPaidOrdersByEmail(email: string): Promise<BillingOrder[]>;
     recordEvent(provider: string, event: ProviderWebhookEvent): Promise<BillingEvent>;
     markEventProcessed(eventId: string, failureReason: string | null): Promise<void>;
     withLockedOrder<T>(

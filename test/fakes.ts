@@ -4,7 +4,7 @@ import type { BillingEvent, BillingOrder } from "../src/data-access/entities.js"
 import type { BillingRepository, LockedOrder, NewBillingOrder } from "../src/domain/BillingRepository.js";
 import { BillingService, type BillingServiceDependencies } from "../src/domain/BillingService.js";
 import { BillingError } from "../src/domain/errors.js";
-import type { BillingLogger } from "../src/domain/types.js";
+import type { BillingCustomer, BillingLogger } from "../src/domain/types.js";
 import type {
     CapturePaymentRequest,
     PaymentProvider,
@@ -40,6 +40,21 @@ export class InMemoryBillingRepository implements BillingRepository {
 
     async findCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder | null> {
         return this.orders.find((order) => order.id === orderId && order.customerId === customerId) ?? null;
+    }
+
+    async listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]> {
+        return this.orders
+            .filter((order) => order.customerId === customerId)
+            .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime())
+            .slice(0, limit);
+    }
+
+    async findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]> {
+        return this.orders.filter((order) => order.customerId === customerId && order.status === "paid");
+    }
+
+    async findPaidOrdersByEmail(email: string): Promise<BillingOrder[]> {
+        return this.orders.filter((order) => order.customerEmail === email && order.status === "paid");
     }
 
     async recordEvent(provider: string, event: ProviderWebhookEvent): Promise<BillingEvent> {
@@ -120,6 +135,10 @@ export class FakeProvider implements PaymentProvider {
     }
 }
 
+export function buildCustomer(overrides: Partial<BillingCustomer> = {}): BillingCustomer {
+    return { id: "user_1", email: "user_1@example.com", ...overrides };
+}
+
 export function buildWebhookEvent(overrides: Partial<ProviderWebhookEvent>): ProviderWebhookEvent {
     return {
         providerEventId: randomUUID(),
@@ -139,7 +158,10 @@ export function createTestBillingService(overrides: Partial<BillingServiceDepend
     const repository = new InMemoryBillingRepository();
     const service = new BillingService({
         providers: [provider],
-        plans: { pro: { amountMinor: 1499, currency: "INR" } },
+        plans: {
+            pro: { amountMinor: 1499, currency: "INR", durationDays: 30 },
+            lifetime: { amountMinor: 49999, currency: "INR" },
+        },
         repository,
         hooks: {},
         logger: silentLogger,

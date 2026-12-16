@@ -35,6 +35,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS billing_events_provider_event_uq ON billing_ev
 CREATE INDEX IF NOT EXISTS billing_events_provider_order_id_idx ON billing_events (provider_order_id);
 `.trim();
 
+export const ADD_CUSTOMER_AND_ACCESS_COLUMNS_SQL = `
+ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS customer_email varchar;
+ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS customer_name varchar;
+ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS access_duration_days integer
+    CONSTRAINT billing_orders_access_duration_days_check CHECK (access_duration_days > 0);
+CREATE INDEX IF NOT EXISTS billing_orders_customer_email_idx ON billing_orders (customer_email);
+`.trim();
+
+export const BILLING_TABLES_SQL = [CREATE_BILLING_TABLES_SQL, ADD_CUSTOMER_AND_ACCESS_COLUMNS_SQL].join("\n\n");
+
 export const DROP_BILLING_TABLES_SQL = `
 DROP TABLE IF EXISTS billing_events;
 DROP TABLE IF EXISTS billing_orders;
@@ -52,4 +62,21 @@ export class CreateBillingTables1765843200000 implements MigrationInterface {
     }
 }
 
-export const billingMigrations = [CreateBillingTables1765843200000];
+export class AddCustomerAndAccessColumns1765929600000 implements MigrationInterface {
+    name = "AddCustomerAndAccessColumns1765929600000";
+
+    async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(ADD_CUSTOMER_AND_ACCESS_COLUMNS_SQL);
+    }
+
+    async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`
+DROP INDEX IF EXISTS billing_orders_customer_email_idx;
+ALTER TABLE billing_orders DROP COLUMN IF EXISTS access_duration_days;
+ALTER TABLE billing_orders DROP COLUMN IF EXISTS customer_name;
+ALTER TABLE billing_orders DROP COLUMN IF EXISTS customer_email;
+`);
+    }
+}
+
+export const billingMigrations = [CreateBillingTables1765843200000, AddCustomerAndAccessColumns1765929600000];

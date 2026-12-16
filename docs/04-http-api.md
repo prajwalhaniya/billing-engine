@@ -9,7 +9,7 @@ If you use different mount points, change the paths.
 
 ## Checkout endpoints
 
-The host application must authenticate each checkout request. billing-engine gets the customer ID from `resolveCustomerId`.
+The host application must authenticate each checkout request. billing-engine gets the customer from `resolveCustomer`.
 
 The maximum size of a checkout request body is 10 KB.
 
@@ -77,12 +77,69 @@ Response `200`:
     "amountMinor": 1499,
     "currency": "INR",
     "status": "paid",
+    "accessDurationDays": 30,
     "paidAt": "2026-12-16T10:30:00.000Z",
     "createdAt": "2026-12-16T10:29:12.000Z"
 }
 ```
 
 If a different customer asks for the order, the response status is `404`. This response does not tell the customer that the order exists.
+
+### GET /api/billing/me
+
+Returns the signed-in customer and the subscription of that customer.
+
+Response `200`:
+
+```json
+{
+    "customer": { "id": "user_42", "email": "asha@example.com", "name": "Asha" },
+    "subscription": {
+        "status": "active",
+        "planId": "pro",
+        "orderId": "ca41bd15-e415-4380-8777-3275cab16565",
+        "startsAt": "2026-12-16T10:30:00.000Z",
+        "expiresAt": "2027-01-15T10:30:00.000Z",
+        "isLifetime": false
+    }
+}
+```
+
+| Field | Function |
+|---|---|
+| `customer` | The value that `resolveCustomer` returned, after validation. The email address is in lowercase. |
+| `subscription.status` | `active`: the customer has access now. `expired`: the last access period ended. `none`: the customer has no paid order. |
+| `subscription.planId` | The plan of the current access period. If the status is `expired`, the plan of the last period. |
+| `subscription.orderId` | The order that started the current access period. |
+| `subscription.startsAt` | The start of the current access period. |
+| `subscription.expiresAt` | The date when the access ends. This includes all periods that the customer paid in advance. It is `null` for lifetime access and for the status `none`. |
+| `subscription.isLifetime` | `true` if the customer has access that does not expire. |
+
+Refer to [03-configuration.md](03-configuration.md#access-periods) for the rules that calculate the access periods.
+
+### GET /api/billing/me/orders
+
+Returns the orders of the signed-in customer. The newest order is first. The response contains a maximum of 50 orders.
+
+Response `200`:
+
+```json
+{
+    "orders": [
+        {
+            "orderId": "ca41bd15-e415-4380-8777-3275cab16565",
+            "provider": "razorpay",
+            "planId": "pro",
+            "amountMinor": 1499,
+            "currency": "INR",
+            "status": "paid",
+            "accessDurationDays": 30,
+            "paidAt": "2026-12-16T10:30:00.000Z",
+            "createdAt": "2026-12-16T10:29:12.000Z"
+        }
+    ]
+}
+```
 
 ## Webhook endpoint
 
@@ -122,7 +179,8 @@ A validation error also contains an `issues` list. It does not contain a `messag
 | 400 | `unknown_plan` | The plan ID is not in the configuration. |
 | 400 | `invalid_webhook_signature` | The webhook signature is not correct or is not there. |
 | 400 | `invalid_webhook_payload` | The webhook body is not valid JSON, or it has an unknown format. |
-| 401 | `unauthenticated` | `resolveCustomerId` returned no customer ID. |
+| 401 | `unauthenticated` | `resolveCustomer` returned no customer, or a customer with no ID. |
+| 422 | `customer_email_required` | `resolveCustomer` returned no email address, or an email address that is not valid. |
 | 404 | `unknown_provider` | No adapter has this name. |
 | 404 | `order_not_found` | The order does not exist, or a different customer owns it. |
 | 500 | `raw_body_unavailable` | The webhook router did not get the raw body. |

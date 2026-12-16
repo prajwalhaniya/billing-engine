@@ -75,6 +75,15 @@ If you use TypeORM migrations, do not use the SQL file. Do this procedure instea
 2. Add `...billingMigrations` to the `migrations` list of your `DataSource`.
 3. Run your migrations.
 
+### Upgrade from a version without customer email
+
+This version adds the `customer_email`, `customer_name`, and `access_duration_days` columns to `billing_orders`.
+
+- If you use the SQL file, get the new file with `npx billing-engine sql > src/billing/billing-tables.sql`. Then apply it again. The statements that exist do not change your data.
+- If you use TypeORM migrations, run your migrations. `billingMigrations` contains the new migration.
+
+The orders that exist do not have an email address or a duration. billing-engine shows these orders as lifetime access. If your old plans had a duration, update `access_duration_days` on the old orders.
+
 ## Procedure 4: Register the entities
 
 1. Open the file that contains your TypeORM `DataSource`.
@@ -121,7 +130,7 @@ If a variable is not set, the application stops at start. The error message give
 
 1. Open `src/billing/billing.ts`.
 2. Change the `plans` object to your products. Write each amount in minor units.
-3. Change `resolveCustomerId` so that it returns the ID of the signed-in user.
+3. Change `resolveCustomer` so that it returns the ID and the email address of the signed-in user.
 4. Write the `onPaymentSucceeded` hook. Use the `transaction` parameter for all database changes.
 
     ```ts
