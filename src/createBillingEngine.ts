@@ -6,7 +6,7 @@ import { createDefaultLogger } from "./defaultLogger.js";
 import { BillingService } from "./domain/BillingService.js";
 import { BillingError } from "./domain/errors.js";
 import type { BillingHooks, BillingLogger, PlanCatalog } from "./domain/types.js";
-import { createCheckoutRouter, type CustomerIdResolver } from "./entry-points/http/checkoutRouter.js";
+import { createCheckoutRouter, type CustomerResolver } from "./entry-points/http/checkoutRouter.js";
 import { createWebhookRouter } from "./entry-points/http/webhookRouter.js";
 import type { PaymentProvider } from "./providers/PaymentProvider.js";
 
@@ -14,7 +14,7 @@ export interface BillingEngineOptions {
     dataSource: DataSource;
     providers: PaymentProvider[];
     plans: PlanCatalog;
-    resolveCustomerId: CustomerIdResolver;
+    resolveCustomer: CustomerResolver;
     hooks?: BillingHooks;
     logger?: BillingLogger;
     captureAuthorizedPayments?: boolean;
@@ -32,6 +32,7 @@ const PlanCatalogSchema = z.record(
         amountMinor: z.number().int().positive(),
         currency: z.string().length(3),
         description: z.string().optional(),
+        durationDays: z.number().int().positive().optional(),
     }),
 );
 
@@ -50,7 +51,7 @@ export function createBillingEngine(options: BillingEngineOptions): BillingEngin
 
     return {
         service,
-        checkoutRouter: createCheckoutRouter(service, options.resolveCustomerId, logger),
+        checkoutRouter: createCheckoutRouter(service, options.resolveCustomer, logger),
         webhookRouter: createWebhookRouter(service, logger),
     };
 }
@@ -70,7 +71,7 @@ function assertValidOptions({ providers, plans }: BillingEngineOptions): void {
     if (!parsedPlans.success || Object.keys(plans).length === 0) {
         throw new BillingError(
             "invalid_configuration",
-            "Plans must be a non-empty map of { amountMinor: positive integer, currency: 3-letter code }",
+            "Plans must be a non-empty map of { amountMinor: positive integer, currency: 3-letter code, durationDays?: positive integer }",
             { cause: parsedPlans.error },
         );
     }

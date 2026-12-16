@@ -14,10 +14,11 @@ export const billing = createBillingEngine({
     dataSource: AppDataSource,
     providers: [${scaffold.providerExpression}],
     plans: {
-        pro: { amountMinor: 1499, currency: "INR", description: "Pro plan" },
-        premium: { amountMinor: 9999, currency: "INR", description: "Premium plan" },
+        pro: { amountMinor: 1499, currency: "INR", description: "Pro plan, 30 days", durationDays: 30 },
+        premium: { amountMinor: 9999, currency: "INR", description: "Premium plan, 1 year", durationDays: 365 },
     },
-    resolveCustomerId: (request) => request.user?.userId,
+    resolveCustomer: (request) =>
+        request.user && { id: request.user.userId, email: request.user.email, name: request.user.name },
     hooks: {
         async onPaymentSucceeded({ order, transaction }) {
             // Grant access here, e.g. upgrade order.customerId to order.planId using \`transaction\`

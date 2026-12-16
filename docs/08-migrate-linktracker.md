@@ -64,7 +64,7 @@ Use this procedure to replace the Razorpay code in linkTracker with billing-engi
             pro: { amountMinor: 1499, currency: "INR" },
             premium: { amountMinor: 9999, currency: "INR" },
         },
-        resolveCustomerId: (request) => request.user?.userId,
+        resolveCustomer: (request) => request.user && { id: request.user.userId, email: request.user.email },
         logger,
         captureAuthorizedPayments: true,
         hooks: {

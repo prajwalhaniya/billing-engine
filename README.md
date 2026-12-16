@@ -106,10 +106,10 @@ export const billing = createBillingEngine({
     dataSource: AppDataSource,
     providers: [RazorpayProvider.fromEnv()],
     plans: {
-        pro: { amountMinor: 1499, currency: "INR" },
-        premium: { amountMinor: 9999, currency: "INR" },
+        pro: { amountMinor: 1499, currency: "INR", durationDays: 30 },
+        premium: { amountMinor: 9999, currency: "INR", durationDays: 365 },
     },
-    resolveCustomerId: (request) => request.user?.userId,
+    resolveCustomer: (request) => request.user && { id: request.user.userId, email: request.user.email },
     hooks: {
         async onPaymentSucceeded({ order, transaction }) {
             await transaction.update(User, { id: order.customerId }, { tier: TIER_BY_PLAN[order.planId] });
@@ -126,7 +126,7 @@ export const billing = createBillingEngine({
 |---|---|
 | `providers` | The payment provider adapters. The first adapter is the default. |
 | `plans` | The products. Write each amount in minor units, for example paise. |
-| `resolveCustomerId` | Returns the ID of the signed-in user. |
+| `resolveCustomer` | Returns the ID and the email address of the signed-in user. The email address is necessary. |
 | `hooks` | The functions that billing-engine calls after a status change. |
 | `logger` | Optional. Any logger with `info`, `warn`, and `error` methods, for example winston. |
 | `captureAuthorizedPayments` | Optional. Set it to `true` only if automatic capture is off in Razorpay. |

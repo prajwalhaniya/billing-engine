@@ -16,6 +16,28 @@ export class TypeOrmBillingRepository implements BillingRepository {
         return await this.dataSource.getRepository(BillingOrder).findOneBy({ id: orderId, customerId });
     }
 
+    async listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]> {
+        return await this.dataSource.getRepository(BillingOrder).find({
+            where: { customerId },
+            order: { createdAt: "DESC" },
+            take: limit,
+        });
+    }
+
+    async findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]> {
+        return await this.dataSource.getRepository(BillingOrder).find({
+            where: { customerId, status: "paid" },
+            order: { paidAt: "ASC" },
+        });
+    }
+
+    async findPaidOrdersByEmail(email: string): Promise<BillingOrder[]> {
+        return await this.dataSource.getRepository(BillingOrder).find({
+            where: { customerEmail: email, status: "paid" },
+            order: { paidAt: "ASC" },
+        });
+    }
+
     async recordEvent(provider: string, event: ProviderWebhookEvent): Promise<BillingEvent> {
         const events = this.dataSource.getRepository(BillingEvent);
 
