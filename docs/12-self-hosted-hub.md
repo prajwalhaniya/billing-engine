@@ -174,6 +174,8 @@ You can also use `?email=<address>` instead of `?externalId=`.
 
 ## Public API reference
 
+For the full integration procedure, refer to [13-integrate-your-application.md](13-integrate-your-application.md).
+
 All requests need the header `Authorization: Bearer <app API key>`.
 
 | Method | Path | Function |
@@ -226,7 +228,7 @@ CAUTION: Verify each callback before you use it. Other persons can send false ev
 
 The signature is valid for five minutes. This stops the replay of old events.
 
-If your callback URL does not send a `2xx` status, the hub sends the event again later. The hub tries a maximum of eight times. The time between attempts increases from 30 seconds to 6 hours.
+If your callback URL does not send a `2xx` status, the hub sends the event again later. The hub tries a maximum of eight times in approximately 64 minutes. The time between attempts increases from 30 seconds to 32 minutes.
 
 ## Invoice emails
 

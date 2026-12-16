@@ -57,6 +57,7 @@ billing-engine has two modes:
 
 5. Open `PUBLIC_URL` and create the admin account.
 6. Create an app and a plan. Then share the pricing page, or call the `/v1` API from your application.
+7. Connect your application. Refer to [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md).
 
 For development, run `./start.sh`. It starts the backend and the dashboard together. Open `http://127.0.0.1:5173`. Press **Ctrl+C** to stop both.
 

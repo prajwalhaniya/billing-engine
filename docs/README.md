@@ -18,6 +18,7 @@ These documents tell you how to install, configure, operate, and extend billing-
 | [10-development.md](10-development.md) | Procedure | Build and test billing-engine |
 | [11-customer-queries.md](11-customer-queries.md) | Reference and procedure | Query customers, subscriptions, and orders, and find if an email address is a paid customer |
 | [12-self-hosted-hub.md](12-self-hosted-hub.md) | Description, procedure, and reference | Operate your own payment service for all of your applications, with one dashboard |
+| [13-integrate-your-application.md](13-integrate-your-application.md) | Procedure and reference | Connect your application to the hub: checkout, access checks, and callback events |
 
 ## Writing standard
 
