@@ -25,11 +25,24 @@ export const CreateAppBody = z.object({
     callbackUrl: CallbackUrl.optional().transform((url) => url ?? null),
 });
 
+const optionalPageText = (maxLength: number) =>
+    z
+        .string()
+        .trim()
+        .max(maxLength)
+        .nullish()
+        .transform((text) => text || null);
+
 export const UpdateAppBody = z.object({
     name: z.string().trim().min(1).max(100).optional(),
     domain: z.string().trim().min(1).max(255).optional(),
     callbackUrl: CallbackUrl.optional(),
+    pricingHeadline: optionalPageText(120).optional(),
+    pricingSubtitle: optionalPageText(300).optional(),
 });
+
+export const MAX_PLAN_FEATURES = 20;
+export const MAX_PLAN_FEATURE_LENGTH = 120;
 
 const PlanFields = {
     name: z.string().trim().min(1).max(100),
@@ -40,9 +53,12 @@ const PlanFields = {
         .length(3)
         .transform((currency) => currency.toUpperCase()),
     billingInterval: z.enum(BILLING_INTERVALS),
+    features: z
+        .array(z.string().trim().min(1).max(MAX_PLAN_FEATURE_LENGTH))
+        .max(MAX_PLAN_FEATURES, `Use at most ${MAX_PLAN_FEATURES} features`),
 };
 
-export const CreatePlanBody = z.object(PlanFields);
+export const CreatePlanBody = z.object({ ...PlanFields, features: PlanFields.features.default([]) });
 
 export const UpdatePlanBody = z.object(PlanFields).partial().extend({ isActive: z.boolean().optional() });
 

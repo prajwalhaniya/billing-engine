@@ -12,6 +12,11 @@ export interface AppInput {
     callbackUrl: string | null;
 }
 
+export interface AppChanges extends Partial<AppInput> {
+    pricingHeadline?: string | null;
+    pricingSubtitle?: string | null;
+}
+
 export interface ApiKeySummary {
     keyId: string;
     createdAt: Date;
@@ -36,7 +41,7 @@ export async function createApp(dataSource: DataSource, input: AppInput): Promis
     return await apps.save(apps.create({ ...input, webhookSecret }));
 }
 
-export async function updateApp(dataSource: DataSource, appId: string, changes: Partial<AppInput>): Promise<HubApp> {
+export async function updateApp(dataSource: DataSource, appId: string, changes: AppChanges): Promise<HubApp> {
     const app = await findApp(dataSource, appId);
     return await dataSource.getRepository(HubApp).save(Object.assign(app, changes));
 }

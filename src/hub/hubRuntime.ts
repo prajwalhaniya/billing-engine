@@ -8,9 +8,9 @@ import type { PaymentProvider } from "../providers/PaymentProvider.js";
 import { createHubBillingHooks } from "./billingHooks.js";
 import { hubEntities } from "./entities.js";
 import { createHubPlanSource } from "./plans/planService.js";
-import { CreateHubTables1766102400000 } from "./schema.js";
+import { AddPricingContent1766188800000, CreateHubTables1766102400000 } from "./schema.js";
 
-export const hubMigrations = [...billingMigrations, CreateHubTables1766102400000];
+export const hubMigrations = [...billingMigrations, CreateHubTables1766102400000, AddPricingContent1766188800000];
 
 export function createHubDataSource(databaseUrl: string): DataSource {
     return new DataSource({

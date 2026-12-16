@@ -1,9 +1,13 @@
 import type { HubApp, HubPlan } from "../entities.js";
-import { escapeHtml, formatMoney, serializeForInlineScript } from "./html.js";
+import { escapeHtml, serializeForInlineScript } from "./html.js";
+
+const DEFAULT_SUBTITLE = "Choose the plan that fits you.";
 
 export function renderPricingPage(app: HubApp, plans: HubPlan[]): string {
     const planCards = plans.map(renderPlanCard).join("\n");
-    const emptyState = `<p class="muted">No plans are available yet.</p>`;
+    const headline = app.pricingHeadline || app.name;
+    const subtitle = app.pricingSubtitle || DEFAULT_SUBTITLE;
+    const emptyState = `<p class="empty">No plans are available yet.</p>`;
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -13,26 +17,39 @@ export function renderPricingPage(app: HubApp, plans: HubPlan[]): string {
 <title>${escapeHtml(app.name)} · Plans</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f3f4f6; color: #111827; }
-  main { max-width: 1040px; margin: 0 auto; padding: 56px 16px; }
-  h1 { text-align: center; font-size: 32px; margin: 0 0 8px; }
-  .muted { color: #6b7280; text-align: center; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 40px; }
-  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-  .card h2 { margin: 0; font-size: 20px; }
-  .price { font-size: 32px; font-weight: 700; }
-  .price small { font-size: 14px; font-weight: 400; color: #6b7280; }
-  button { border: 0; border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer; background: #111827; color: #fff; }
+  body { margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f6f7f9; color: #111827; }
+  main { max-width: 1040px; margin: 0 auto; padding: 64px 16px 40px; }
+  header { text-align: center; margin-bottom: 40px; }
+  h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .subtitle { margin: 0; color: #6b7280; font-size: 16px; }
+  .plans { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+  .card { width: 300px; max-width: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 32px 28px; text-align: center; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: transform .15s ease, box-shadow .15s ease; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -8px rgba(16, 24, 40, .15); }
+  .plan-name { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #4b5563; }
+  .price { margin: 20px 0 4px; font-size: 44px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .period { margin: 0; color: #6b7280; font-size: 15px; }
+  .details { flex: 1; margin: 20px 0 24px; padding-top: 20px; border-top: 1px solid #f0f1f3; }
+  .access { margin: 0; color: #374151; font-size: 14px; }
+  .features { list-style: none; margin: 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+  .features li { display: flex; gap: 10px; align-items: flex-start; color: #374151; font-size: 14px; line-height: 1.45; }
+  .features li::before { content: "✓"; flex-shrink: 0; width: 18px; height: 18px; border-radius: 999px; background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .card button { width: 100%; }
+  button { border: 0; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 600; cursor: pointer; background: #111827; color: #fff; transition: background .15s ease; }
+  button:hover { background: #1f2937; }
   button:disabled { opacity: .6; cursor: wait; }
-  dialog { border: 0; border-radius: 16px; padding: 24px; width: min(420px, calc(100vw - 32px)); }
+  .empty { text-align: center; color: #6b7280; }
+  .footer { margin-top: 40px; text-align: center; color: #9ca3af; font-size: 13px; }
+  dialog { border: 0; border-radius: 16px; padding: 28px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 24px 48px -12px rgba(16, 24, 40, .25); }
   dialog::backdrop { background: rgba(17, 24, 39, .5); }
-  form { display: flex; flex-direction: column; gap: 12px; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-  input { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; font-size: 15px; }
-  .actions { display: flex; gap: 8px; }
+  dialog h2 { margin: 0 0 4px; font-size: 20px; }
+  form { display: flex; flex-direction: column; gap: 14px; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #374151; }
+  input { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; font-size: 15px; }
+  input:focus { outline: 2px solid #111827; outline-offset: 1px; }
+  .actions { display: flex; gap: 8px; margin-top: 4px; }
   .actions button { flex: 1; }
-  .secondary { background: #e5e7eb; color: #111827; }
-  .notice { margin-top: 32px; padding: 16px; border-radius: 12px; text-align: center; display: none; }
+  .secondary, .secondary:hover { background: #f3f4f6; color: #111827; }
+  .notice { max-width: 620px; margin: 32px auto 0; padding: 16px; border-radius: 12px; text-align: center; display: none; }
   .notice.success { display: block; background: #dcfce7; color: #166534; }
   .notice.error { display: block; background: #fee2e2; color: #991b1b; }
   .notice.pending { display: block; background: #e0e7ff; color: #3730a3; }
@@ -40,15 +57,18 @@ export function renderPricingPage(app: HubApp, plans: HubPlan[]): string {
 </head>
 <body>
 <main>
-  <h1>${escapeHtml(app.name)}</h1>
-  <p class="muted">Choose the plan that fits you.</p>
-  <div class="grid">${plans.length > 0 ? planCards : emptyState}</div>
+  <header>
+    <h1>${escapeHtml(headline)}</h1>
+    <p class="subtitle">${escapeHtml(subtitle)}</p>
+  </header>
+  <div class="plans">${plans.length > 0 ? planCards : emptyState}</div>
   <div id="notice" class="notice" role="status"></div>
+  <p class="footer">Secure payments by Razorpay</p>
 </main>
 
 <dialog id="buyer-dialog">
   <form id="buyer-form">
-    <h2 id="buyer-title" style="margin:0"></h2>
+    <h2 id="buyer-title"></h2>
     <label>Name<input name="name" autocomplete="name" required maxlength="200" /></label>
     <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
     <label>Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="20" /></label>
@@ -139,13 +159,29 @@ export function renderNotFoundPage(): string {
 }
 
 function renderPlanCard(plan: HubPlan): string {
+    const isYearly = plan.billingInterval === "yearly";
     return `<div class="card">
-    <h2>${escapeHtml(plan.name)}</h2>
-    <div class="price">${escapeHtml(formatMoney(plan.amountMinor, plan.currency))} <small>/ ${escapeHtml(intervalLabel(plan))}</small></div>
+    <h2 class="plan-name">${escapeHtml(plan.name)}</h2>
+    <p class="price">${escapeHtml(formatPlanPrice(plan))}</p>
+    <p class="period">per ${isYearly ? "year" : "month"}</p>
+    <div class="details">${renderPlanDetails(plan, isYearly)}</div>
     <button type="button" data-plan-id="${escapeHtml(plan.id)}" data-plan-name="${escapeHtml(plan.name)}">Get ${escapeHtml(plan.name)}</button>
   </div>`;
 }
 
-function intervalLabel(plan: HubPlan): string {
-    return plan.billingInterval === "yearly" ? "year" : "month";
+function renderPlanDetails(plan: HubPlan, isYearly: boolean): string {
+    if (plan.features.length === 0) {
+        return `<p class="access">Access for 1 ${isYearly ? "year" : "month"}</p>`;
+    }
+    const items = plan.features.map((feature) => `<li>${escapeHtml(feature)}</li>`).join("");
+    return `<ul class="features">${items}</ul>`;
+}
+
+function formatPlanPrice(plan: HubPlan): string {
+    const isWholeAmount = plan.amountMinor % 100 === 0;
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: plan.currency,
+        minimumFractionDigits: isWholeAmount ? 0 : 2,
+    }).format(plan.amountMinor / 100);
 }

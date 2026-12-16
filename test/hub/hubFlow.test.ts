@@ -153,9 +153,16 @@ describe("billing hub end to end", { skip: adminDatabaseUrl ? false : "set TEST_
         appId = app.body.id;
 
         const plan = await client.request("POST", `/dashboard/api/apps/${appId}/plans`, {
-            body: { name: "Pro", amountMinor: 49900, currency: "inr", billingInterval: "monthly" },
+            body: {
+                name: "Pro",
+                amountMinor: 49900,
+                currency: "inr",
+                billingInterval: "monthly",
+                features: ["Unlimited links", "<b>Custom</b> domain"],
+            },
         });
         assert.equal(plan.status, 201);
+        assert.deepEqual(plan.body.features, ["Unlimited links", "<b>Custom</b> domain"]);
         assert.equal(plan.body.currency, "INR");
         planId = plan.body.id;
 
@@ -260,6 +267,25 @@ describe("billing hub end to end", { skip: adminDatabaseUrl ? false : "set TEST_
         assert.equal(page.status, 200);
         assert.match(page.body, /&lt;b&gt;Link&lt;\/b&gt;/);
         assert.match(page.body, /data-plan-id="[0-9a-f-]{36}"/);
+    });
+
+    it("when the plan has features and the app has page text, shows them escaped on the pricing page", async () => {
+        await client.request("PATCH", `/dashboard/api/apps/${appId}`, {
+            body: { pricingHeadline: "Pick your plan", pricingSubtitle: "Cancel <i>anytime</i>" },
+        });
+
+        const page = await client.request("GET", `/pay/${appId}`);
+
+        assert.match(page.body, /<h1>Pick your plan<\/h1>/);
+        assert.match(page.body, /Cancel &lt;i&gt;anytime&lt;\/i&gt;/);
+        assert.match(page.body, /<li>Unlimited links<\/li><li>&lt;b&gt;Custom&lt;\/b&gt; domain<\/li>/);
+    });
+
+    it("when a plan is paused and resumed, keeps its features", async () => {
+        await client.request("PATCH", `/dashboard/api/plans/${planId}`, { body: { isActive: false } });
+        const resumed = await client.request("PATCH", `/dashboard/api/plans/${planId}`, { body: { isActive: true } });
+
+        assert.deepEqual(resumed.body.features, ["Unlimited links", "<b>Custom</b> domain"]);
     });
 
     it("when a plan is archived, the app can no longer sell it", async () => {

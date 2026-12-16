@@ -115,9 +115,10 @@ One Razorpay webhook serves all of your apps.
 3. Type the name and the domain of your application.
 4. Optional: type the callback URL.
 5. Click **Create app**.
-6. In the **Plans** tab, add a plan. Type the price in rupees, for example `499`.
-7. In the **Integrate** tab, click **Create API key**.
-8. Copy the key and keep it in the secrets of your application.
+6. In the **Plans** tab, add a plan. Type the price in rupees, for example `499` or `1,499`.
+7. In **What's included**, type the features of the plan. Type one feature on each line.
+8. In the **Integrate** tab, click **Create API key**.
+9. Copy the key and keep it in the secrets of your application.
 
 CAUTION: Do not put the API key in frontend code. Other persons can use the key to read your customer data.
 
@@ -125,8 +126,12 @@ The API key shows only one time. If you lose the key, click **Rotate key**. The 
 
 ## Procedure 5: Sell with the pricing page
 
-1. In the **Integrate** tab, copy the pricing page URL.
-2. Put the URL in your application, for example on an "Upgrade" button.
+1. In the **Settings** tab of the app, type a headline and a subtitle for the pricing page. If you do not type them, the page shows the app name and "Choose the plan that fits you."
+2. Click **Save changes**.
+3. In the **Integrate** tab, copy the pricing page URL.
+4. Put the URL in your application, for example on an "Upgrade" button.
+
+Each plan shows as a card. The card shows the name, the price, and the features as a checklist. If a plan has no features, the card shows the access period.
 
 The customer types the name and the email address on the pricing page. Then the customer pays with Razorpay.
 
@@ -173,7 +178,7 @@ All requests need the header `Authorization: Bearer <app API key>`.
 
 | Method | Path | Function |
 |---|---|---|
-| `GET` | `/v1/plans` | Lists the plans that the app sells now. |
+| `GET` | `/v1/plans` | Lists the plans that the app sells now, with their features. |
 | `POST` | `/v1/checkout` | Starts a payment. Body: `{ planId, customer: { email, name?, phone?, externalId? } }`. |
 | `GET` | `/v1/orders/<orderId>` | Returns the status of one order of this app. |
 | `GET` | `/v1/subscription?externalId=` or `?email=` | Returns the subscription of one customer of this app. |

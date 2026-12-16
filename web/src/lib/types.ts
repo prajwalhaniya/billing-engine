@@ -24,6 +24,8 @@ export interface ApiKeySummary {
 
 export interface AppDetails extends AppSummary {
     webhookSecret: string;
+    pricingHeadline: string | null;
+    pricingSubtitle: string | null;
     apiKey: ApiKeySummary | null;
     pricingPageUrl: string;
     webhookUrl: string;
@@ -36,6 +38,7 @@ export interface Plan {
     amountMinor: number;
     currency: string;
     billingInterval: BillingInterval;
+    features: string[];
     isActive: boolean;
     createdAt: string;
 }

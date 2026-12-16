@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Pause, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { Check, Pause, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { formatMoney, parseMajorAmount, toMajorUnits } from "@/lib/money";
 import type { BillingInterval, Plan } from "@/lib/types";
@@ -23,6 +24,7 @@ interface PlanForm {
     price: string;
     currency: string;
     billingInterval: BillingInterval;
+    features: string;
 }
 
 interface PlanBody {
@@ -30,11 +32,14 @@ interface PlanBody {
     amountMinor: number;
     currency: string;
     billingInterval: BillingInterval;
+    features: string[];
 }
 
 type PlanBodyResult = { body: PlanBody; error?: undefined } | { body?: undefined; error: string };
 
-const EMPTY_PLAN_FORM: PlanForm = { name: "", price: "", currency: "INR", billingInterval: "monthly" };
+const EMPTY_PLAN_FORM: PlanForm = { name: "", price: "", currency: "INR", billingInterval: "monthly", features: "" };
+const MAX_FEATURES = 20;
+const MAX_FEATURE_LENGTH = 120;
 
 export function PlansTab({ appId }: { appId: string }) {
     const { toast } = useToast();
@@ -69,7 +74,13 @@ export function PlansTab({ appId }: { appId: string }) {
     const startEditing = (plan: Plan) => {
         setEditError("");
         setEditingPlanId(plan.id);
-        setEditForm({ name: plan.name, price: toMajorUnits(plan.amountMinor), currency: plan.currency, billingInterval: plan.billingInterval });
+        setEditForm({
+            name: plan.name,
+            price: toMajorUnits(plan.amountMinor),
+            currency: plan.currency,
+            billingInterval: plan.billingInterval,
+            features: plan.features.join("\n"),
+        });
     };
 
     const saveEdit = async (event: FormEvent, planId: string) => {
@@ -106,12 +117,15 @@ export function PlansTab({ appId }: { appId: string }) {
         <div className="space-y-4">
             <Card>
                 <CardContent className="space-y-2 py-4">
-                    <form onSubmit={(event) => createPlan(event).catch(ignoreReportedError)} className="grid grid-cols-1 gap-3 md:grid-cols-5">
-                        <PlanFields form={newPlan} onChange={setNewPlan} />
-                        <Button type="submit">
-                            <Plus className="mr-2 h-4 w-4" />
-                            Add plan
-                        </Button>
+                    <form onSubmit={(event) => createPlan(event).catch(ignoreReportedError)} className="space-y-3">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                            <PlanFields form={newPlan} onChange={setNewPlan} />
+                            <Button type="submit">
+                                <Plus className="mr-2 h-4 w-4" />
+                                Add plan
+                            </Button>
+                        </div>
+                        <FeaturesField form={newPlan} onChange={setNewPlan} />
                     </form>
                     {createError && <p className="text-sm text-red-600">{createError}</p>}
                 </CardContent>
@@ -124,16 +138,19 @@ export function PlansTab({ appId }: { appId: string }) {
                     <CardContent className="flex items-center justify-between gap-3 py-4">
                         {editingPlanId === plan.id ? (
                             <div className="w-full space-y-2">
-                                <form onSubmit={(event) => saveEdit(event, plan.id).catch(ignoreReportedError)} className="grid grid-cols-1 gap-3 md:grid-cols-5">
-                                    <PlanFields form={editForm} onChange={setEditForm} />
-                                    <div className="flex gap-2">
-                                        <Button type="submit" size="sm" title="Save">
-                                            <Save className="h-4 w-4" />
-                                        </Button>
-                                        <Button type="button" size="sm" variant="ghost" title="Cancel" onClick={() => setEditingPlanId(null)}>
-                                            <X className="h-4 w-4" />
-                                        </Button>
+                                <form onSubmit={(event) => saveEdit(event, plan.id).catch(ignoreReportedError)} className="space-y-3">
+                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                                        <PlanFields form={editForm} onChange={setEditForm} />
+                                        <div className="flex gap-2">
+                                            <Button type="submit" size="sm" title="Save">
+                                                <Save className="h-4 w-4" />
+                                            </Button>
+                                            <Button type="button" size="sm" variant="ghost" title="Cancel" onClick={() => setEditingPlanId(null)}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
                                     </div>
+                                    <FeaturesField form={editForm} onChange={setEditForm} />
                                 </form>
                                 {editError && <p className="text-sm text-red-600">{editError}</p>}
                             </div>
@@ -146,6 +163,18 @@ export function PlansTab({ appId }: { appId: string }) {
                                     <p className="text-sm text-muted-foreground">
                                         {formatMoney(plan.amountMinor, plan.currency)} / {plan.billingInterval === "yearly" ? "year" : "month"}
                                     </p>
+                                    {plan.features.length > 0 ? (
+                                        <ul className="mt-2 space-y-1 text-sm">
+                                            {plan.features.map((feature, index) => (
+                                                <li key={index} className="flex gap-2">
+                                                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                                                    {feature}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="mt-2 text-xs text-muted-foreground">No features listed. Edit the plan to show customers what they get.</p>
+                                    )}
                                 </div>
                                 <div className="flex gap-1">
                                     <Button size="sm" variant="ghost" title={plan.isActive ? "Stop selling" : "Resume selling"} onClick={() => toggleSales(plan).catch(ignoreReportedError)}>
@@ -202,6 +231,21 @@ function PlanFields({ form, onChange }: { form: PlanForm; onChange: (form: PlanF
     );
 }
 
+function FeaturesField({ form, onChange }: { form: PlanForm; onChange: (form: PlanForm) => void }) {
+    return (
+        <label className="block space-y-1">
+            <span className="text-sm font-medium">What's included</span>
+            <span className="block text-xs text-muted-foreground">One feature per line. Customers see these as a checklist on the pricing page.</span>
+            <Textarea
+                rows={4}
+                placeholder={"Unlimited books\nCustom domain\nPriority support"}
+                value={form.features}
+                onChange={(event) => onChange({ ...form, features: event.target.value })}
+            />
+        </label>
+    );
+}
+
 function buildPlanBody(form: PlanForm): PlanBodyResult {
     const name = form.name.trim();
     if (!name) {
@@ -218,7 +262,18 @@ function buildPlanBody(form: PlanForm): PlanBodyResult {
     if (!/^[A-Z]{3}$/.test(currency)) {
         return { error: "Enter a 3-letter currency code, such as INR." };
     }
-    return { body: { name, amountMinor, currency, billingInterval: form.billingInterval } };
+    const features = form.features
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (features.length > MAX_FEATURES) {
+        return { error: `List at most ${MAX_FEATURES} features. You have ${features.length}.` };
+    }
+    const tooLongFeature = features.find((feature) => feature.length > MAX_FEATURE_LENGTH);
+    if (tooLongFeature) {
+        return { error: `Keep each feature under ${MAX_FEATURE_LENGTH} characters: "${tooLongFeature.slice(0, 40)}…"` };
+    }
+    return { body: { name, amountMinor, currency, billingInterval: form.billingInterval, features } };
 }
 
 function ignoreReportedError() {

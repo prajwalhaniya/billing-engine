@@ -49,6 +49,12 @@ export class HubApp {
     @Column("varchar", { name: "webhook_secret" })
     webhookSecret!: string;
 
+    @Column("varchar", { name: "pricing_headline", length: 120, nullable: true })
+    pricingHeadline!: string | null;
+
+    @Column("varchar", { name: "pricing_subtitle", length: 300, nullable: true })
+    pricingSubtitle!: string | null;
+
     @Column("timestamptz", { name: "archived_at", nullable: true })
     archivedAt!: Date | null;
 
@@ -87,6 +93,9 @@ export class HubPlan {
 
     @Column("boolean", { name: "is_active", default: true })
     isActive!: boolean;
+
+    @Column("jsonb", { default: () => "'[]'" })
+    features!: string[];
 
     @Column("timestamptz", { name: "archived_at", nullable: true })
     archivedAt!: Date | null;

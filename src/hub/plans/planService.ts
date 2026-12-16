@@ -12,6 +12,7 @@ export interface PlanInput {
     amountMinor: number;
     currency: string;
     billingInterval: BillingInterval;
+    features: string[];
 }
 
 export interface PlanChanges extends Partial<PlanInput> {

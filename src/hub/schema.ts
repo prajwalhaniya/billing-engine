@@ -107,6 +107,12 @@ CREATE TABLE IF NOT EXISTS hub_jobs (
 CREATE INDEX IF NOT EXISTS hub_jobs_run_at_idx ON hub_jobs (run_at);
 `.trim();
 
+export const ADD_PRICING_CONTENT_SQL = `
+ALTER TABLE hub_plans ADD COLUMN IF NOT EXISTS features jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE hub_apps ADD COLUMN IF NOT EXISTS pricing_headline varchar(120);
+ALTER TABLE hub_apps ADD COLUMN IF NOT EXISTS pricing_subtitle varchar(300);
+`.trim();
+
 export const DROP_HUB_TABLES_SQL = `
 DROP TABLE IF EXISTS hub_jobs;
 DROP TABLE IF EXISTS hub_invoice_settings;
@@ -127,5 +133,21 @@ export class CreateHubTables1766102400000 implements MigrationInterface {
 
     async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(DROP_HUB_TABLES_SQL);
+    }
+}
+
+export class AddPricingContent1766188800000 implements MigrationInterface {
+    name = "AddPricingContent1766188800000";
+
+    async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(ADD_PRICING_CONTENT_SQL);
+    }
+
+    async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`
+ALTER TABLE hub_apps DROP COLUMN IF EXISTS pricing_subtitle;
+ALTER TABLE hub_apps DROP COLUMN IF EXISTS pricing_headline;
+ALTER TABLE hub_plans DROP COLUMN IF EXISTS features;
+`);
     }
 }

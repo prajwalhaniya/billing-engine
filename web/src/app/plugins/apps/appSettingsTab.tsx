@@ -18,7 +18,13 @@ import { LabeledInput } from "@/components/billing/labeledInput";
 
 export function AppSettingsTab({ app, onSaved, onArchived }: { app: AppDetails; onSaved: () => void; onArchived: () => void }) {
     const { toast } = useToast();
-    const [form, setForm] = useState({ name: app.name, domain: app.domain, callbackUrl: app.callbackUrl ?? "" });
+    const [form, setForm] = useState({
+        name: app.name,
+        domain: app.domain,
+        callbackUrl: app.callbackUrl ?? "",
+        pricingHeadline: app.pricingHeadline ?? "",
+        pricingSubtitle: app.pricingSubtitle ?? "",
+    });
     const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
 
     const save = async () => {
@@ -43,6 +49,19 @@ export function AppSettingsTab({ app, onSaved, onArchived }: { app: AppDetails; 
                 value={form.callbackUrl}
                 onChange={(callbackUrl) => setForm({ ...form, callbackUrl })}
             />
+            <div className="space-y-4 pt-4">
+                <div>
+                    <h3 className="font-semibold">Pricing page</h3>
+                    <p className="text-sm text-muted-foreground">The text above the plan cards. Leave empty to use the defaults.</p>
+                </div>
+                <LabeledInput label="Headline" placeholder={app.name} value={form.pricingHeadline} onChange={(pricingHeadline) => setForm({ ...form, pricingHeadline })} />
+                <LabeledInput
+                    label="Subtitle"
+                    placeholder="Choose the plan that fits you."
+                    value={form.pricingSubtitle}
+                    onChange={(pricingSubtitle) => setForm({ ...form, pricingSubtitle })}
+                />
+            </div>
             <div className="flex gap-2">
                 <Button onClick={save}>
                     <Save className="mr-2 h-4 w-4" />

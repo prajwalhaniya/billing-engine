@@ -168,6 +168,8 @@ export function createDashboardRouter({ dataSource, config }: DashboardRouterDep
         return {
             ...toAppSummary(app),
             webhookSecret: app.webhookSecret,
+            pricingHeadline: app.pricingHeadline,
+            pricingSubtitle: app.pricingSubtitle,
             apiKey: await findActiveApiKey(dataSource, app.id),
             pricingPageUrl: `${config.publicUrl}/pay/${app.id}`,
             webhookUrl: `${config.publicUrl}/webhooks/razorpay`,
@@ -189,6 +191,7 @@ function toPlanResponse(plan: HubPlan) {
         amountMinor: plan.amountMinor,
         currency: plan.currency,
         billingInterval: plan.billingInterval,
+        features: plan.features,
         isActive: plan.isActive,
         createdAt: plan.createdAt,
     };

@@ -26,6 +26,7 @@ export function createPublicApiRouter({ dataSource, billing, publicUrl }: Public
                 amountMinor: plan.amountMinor,
                 currency: plan.currency,
                 billingInterval: plan.billingInterval,
+                features: plan.features,
             })),
         });
     });
