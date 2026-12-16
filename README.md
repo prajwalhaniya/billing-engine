@@ -1,51 +1,112 @@
 # billing-engine
 
-One-time payments for Express 5 + TypeORM (Postgres) apps. Checkout, signed webhooks, idempotency and order state are handled here. Your app only decides what a successful payment *grants*.
+billing-engine is a library for one-time payments. It operates in an Express 5 application that uses TypeORM and PostgreSQL.
 
-Payment partners plug in through a single adapter interface. Razorpay ships today.
+billing-engine does these tasks:
 
-Full documentation, written in ASD-STE100 Simplified Technical English, is in [`docs/`](docs/README.md).
+- It creates payment orders with a payment provider.
+- It verifies and stores webhook events.
+- It changes the status of each order.
+- It calls your hook functions after a status change.
 
-## Integrate in four steps
+Your application does one task. It decides what the customer gets after a payment.
 
-```bash
-yarn add billing-engine                 # or: yarn add file:../billing-engine
-npx billing-engine init                 # writes src/billing/billing.ts, the SQL, and .env.example keys
-psql "$DATABASE_URL" -f src/billing/billing-tables.sql
-```
+Each payment provider connects through one adapter interface. billing-engine contains an adapter for Razorpay.
 
-Then wire it into your server:
+The full documentation is in [`docs/`](docs/README.md). All documents use ASD-STE100 Simplified Technical English.
 
-```ts
-import { billingEntities } from "billing-engine";
-import { billing } from "./billing/billing.js";
+## Quick start
 
-// dataSource.ts
-entities: [User, /* ... */ ...billingEntities],
+Do these steps in the root directory of your application.
 
-// server.ts — the webhook router must see the raw body to verify signatures,
-// so mount it before express.json() (or keep the raw body on req.rawBody).
-app.use("/webhooks", billing.webhookRouter);
-app.use(express.json());
-app.use("/api/billing", verifyRequest(), billing.checkoutRouter);
-```
+1. Add the package:
 
-Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. In the Razorpay dashboard, point the webhook at `https://<your-host>/webhooks/razorpay` and subscribe to `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid` and `refund.processed`.
+    ```bash
+    yarn add billing-engine
+    ```
 
-`RazorpayProvider.fromEnv()` reads the environment when `billing.ts` is imported. Load env first, for example with `node -r dotenv/config`. Calling `dotenv.config()` inside `server.ts` is too late, because ESM imports are hoisted.
+2. Create the start files:
 
-CLI options: `init --provider razorpay --out src/billing --data-source ../dal/dataSource.js --force`. Run `npx billing-engine sql` to print the schema.
+    ```bash
+    npx billing-engine init
+    ```
 
-If you use TypeORM migrations instead of raw SQL, add `...billingMigrations` to your DataSource `migrations`.
+    This command creates `src/billing/billing.ts` and `src/billing/billing-tables.sql`. It also adds the Razorpay variable names to `.env.example`.
+
+3. Create the database tables:
+
+    ```bash
+    psql "$DATABASE_URL" -f src/billing/billing-tables.sql
+    ```
+
+4. Add the billing entities to your TypeORM `DataSource`:
+
+    ```ts
+    import { billingEntities } from "billing-engine";
+
+    entities: [User, ...billingEntities],
+    ```
+
+5. Mount the webhook router before `express.json()`:
+
+    ```ts
+    import { billing } from "./billing/billing.js";
+
+    app.use("/webhooks", billing.webhookRouter);
+    app.use(express.json());
+    ```
+
+6. Mount the checkout router after your authentication middleware:
+
+    ```ts
+    app.use("/api/billing", verifyRequest(), billing.checkoutRouter);
+    ```
+
+7. Set these environment variables:
+    - `RAZORPAY_KEY_ID`
+    - `RAZORPAY_KEY_SECRET`
+    - `RAZORPAY_WEBHOOK_SECRET`
+
+8. Start the application with `node -r dotenv/config`.
+
+9. In the Razorpay dashboard, set the webhook URL to `https://<your-host>/webhooks/razorpay`.
+
+10. Select these webhook events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
+
+CAUTION: Mount the webhook router before `express.json()`. If `express.json()` reads the body first, billing-engine cannot verify the signature. If your application must parse JSON first, keep the raw body on `req.rawBody`.
+
+CAUTION: Do not call `dotenv.config()` in `server.ts` to load the Razorpay variables. ES modules import `billing.ts` before that call, so the variables are not set.
+
+If you use TypeORM migrations, do not use the SQL file. Add `...billingMigrations` to the `migrations` list of your `DataSource`.
+
+Refer to [docs/02-installation.md](docs/02-installation.md) for the full procedure.
+
+## Command-line tool
+
+| Command | Function |
+|---|---|
+| `npx billing-engine init` | Creates the start files. |
+| `npx billing-engine sql` | Writes the database schema to the standard output. |
+
+The `init` command has these options:
+
+| Option | Default | Function |
+|---|---|---|
+| `--provider <name>` | `razorpay` | Selects the payment provider. |
+| `--out <directory>` | `src/billing` | Sets the directory for the new files. |
+| `--data-source <path>` | `../dal/dataSource.js` | Sets the import path of your `DataSource`. |
+| `--force` | Not set | Replaces the files if they exist. |
 
 ## Configuration
+
+Write the configuration in `src/billing/billing.ts`:
 
 ```ts
 export const billing = createBillingEngine({
     dataSource: AppDataSource,
-    providers: [RazorpayProvider.fromEnv()],          // first one is the default
+    providers: [RazorpayProvider.fromEnv()],
     plans: {
-        pro: { amountMinor: 1499, currency: "INR" },     // amounts in paise / cents
+        pro: { amountMinor: 1499, currency: "INR" },
         premium: { amountMinor: 9999, currency: "INR" },
     },
     resolveCustomerId: (request) => request.user?.userId,
@@ -56,108 +117,152 @@ export const billing = createBillingEngine({
         async onPaymentFailed({ order, transaction }) {},
         async onPaymentRefunded({ order, transaction, refundedAmountMinor }) {},
     },
-    logger,                          // optional: any winston-compatible logger
-    captureAuthorizedPayments: false // set true only if Razorpay auto-capture is off
+    logger,
+    captureAuthorizedPayments: false,
 });
 ```
 
-Hooks receive the TypeORM `transaction` that holds a row lock on the order. Anything you write through it commits atomically with the order's status change. If the hook throws, both roll back and the webhook returns 500, so the provider retries.
+| Option | Function |
+|---|---|
+| `providers` | The payment provider adapters. The first adapter is the default. |
+| `plans` | The products. Write each amount in minor units, for example paise. |
+| `resolveCustomerId` | Returns the ID of the signed-in user. |
+| `hooks` | The functions that billing-engine calls after a status change. |
+| `logger` | Optional. Any logger with `info`, `warn`, and `error` methods, for example winston. |
+| `captureAuthorizedPayments` | Optional. Set it to `true` only if automatic capture is off in Razorpay. |
+
+Each hook gets a TypeORM `transaction`. The transaction holds a lock on the order row. Your changes and the status change commit together.
+
+If a hook throws an error, the transaction rolls back. The payment provider then sends the event again.
+
+CAUTION: Use the `transaction` parameter for all database changes in a hook. If you use a different connection, the changes do not roll back after an error.
+
+Refer to [docs/03-configuration.md](docs/03-configuration.md) for all options.
 
 ## HTTP API
 
-| Method | Path | Body / result |
-|---|---|---|
-| `GET` | `/api/billing/plans` | `{ plans }` |
-| `POST` | `/api/billing/orders` | `{ planId, provider? }` → `201 { orderId, amountMinor, currency, checkoutParams }` |
-| `GET` | `/api/billing/orders/:orderId` | `{ orderId, status, planId, amountMinor, paidAt, ... }` (only the owner) |
-| `POST` | `/webhooks/:provider` | called by the provider |
+| Method | Path | Request | Response |
+|---|---|---|---|
+| `GET` | `/api/billing/plans` | None | `200 { plans }` |
+| `POST` | `/api/billing/orders` | `{ planId, provider? }` | `201 { orderId, amountMinor, currency, checkoutParams }` |
+| `GET` | `/api/billing/orders/:orderId` | None | `200 { orderId, status, planId, amountMinor, paidAt, ... }` |
+| `POST` | `/webhooks/:provider` | The provider event | `200 { status, eventType }` |
 
-The client never sends an amount. Amounts always come from `plans`. Errors use proper status codes with `{ error: { code, message } }`.
+The client sends only the plan ID. The amount always comes from `plans`.
 
-For Razorpay, `checkoutParams` is `{ key, order_id, amount, currency }`, ready to spread into the checkout widget:
+Only the customer who created an order can read it.
+
+Each error has an HTTP status code and this body: `{ error: { code, message } }`.
+
+For Razorpay, `checkoutParams` contains `key`, `order_id`, `amount`, and `currency`. Give these values to the checkout widget:
 
 ```js
 const checkout = await api.post("/api/billing/orders", { planId: "pro" });
-new Razorpay({ ...checkout.checkoutParams, handler: () => pollOrder(checkout.orderId) }).open();
+new Razorpay({ ...checkout.checkoutParams, handler: () => waitForPayment(checkout.orderId) }).open();
 ```
 
-The webhook is the source of truth. After checkout, poll `GET /orders/:orderId` until `status` is `paid`.
+The webhook event is the source of truth. After the checkout, read `GET /api/billing/orders/:orderId` until the status is `paid`.
 
-## How it behaves
+CAUTION: Do not give access to the customer from the Razorpay `handler` function. The handler runs in the browser, and a customer can change it.
 
-- **Signatures**: verified with HMAC-SHA256 over the raw body using a timing-safe compare.
-- **Idempotency**: every event is stored in `billing_events`, unique on `(provider, provider_event_id)`. A redelivered, already-processed event returns `duplicate`. `order.paid` and `payment.captured` both mean "succeeded", and the order row lock plus status check guarantees the hook runs once.
-- **Amount check**: a payment whose amount or currency differs from the order is *not* applied. The event is kept with a `failure_reason` and the webhook returns 200, so it isn't retried forever.
-- **Unknown orders** (payments not created through this engine) are recorded and skipped the same way.
-- **Failed → retried → paid** on the same order is supported.
-- **Refunds**: a full refund sets `refunded`. Partial refunds leave the order `paid`. `onPaymentRefunded` runs in both cases with the refunded amount.
+Refer to [docs/04-http-api.md](docs/04-http-api.md) and [docs/05-frontend-checkout.md](docs/05-frontend-checkout.md).
 
-Order statuses: `created → paid → refunded`, with `created → failed → paid` allowed.
+## Operation
 
-## Layout
+billing-engine obeys these rules:
 
-```
-src/
-├─ createBillingEngine.ts        public entry: wires everything together
-├─ domain/                       provider-agnostic business logic
-│  ├─ BillingService.ts          checkout + webhook state machine
-│  ├─ BillingRepository.ts       persistence port
-│  ├─ errors.ts                  BillingError + HTTP status mapping
-│  └─ types.ts
-├─ providers/
-│  ├─ PaymentProvider.ts         ← the adapter interface
-│  └─ razorpay/                  the only code that knows Razorpay exists
-├─ data-access/                  TypeORM entities, repository, schema SQL + migration
-├─ entry-points/http/            thin Express routers + error mapping
-└─ cli/                          `billing-engine init | sql`
-```
-
-## Adding a payment partner
-
-1. Create `src/providers/<partner>/` with a class implementing `PaymentProvider`:
-
-    ```ts
-    export class StripeProvider implements PaymentProvider {
-        readonly name = "stripe";                 // becomes /webhooks/stripe
-
-        static fromEnv(): StripeProvider { /* validate env with zod, like razorpayConfig.ts */ }
-
-        async createOrder(request: ProviderOrderRequest): Promise<ProviderOrder> {
-            // create the partner's order/intent for request.amountMinor + currency
-            // return its id and whatever the frontend SDK needs as checkoutParams
-        }
-
-        verifyAndParseWebhook({ rawBody, headers }: WebhookRequest): ProviderWebhookEvent {
-            // throw BillingError("invalid_webhook_signature") if the signature fails,
-            // then map the partner's event name onto a BillingEventType
-        }
-
-        async capturePayment(request: CapturePaymentRequest): Promise<void> {}
-    }
-    ```
-
-2. Export it from `src/providers/<partner>/index.ts` and add a subpath in `package.json` `exports`.
-3. Add an entry to `src/cli/providerScaffolds.ts` so `init --provider <partner>` works.
-4. Pass it in `providers: [RazorpayProvider.fromEnv(), StripeProvider.fromEnv()]`. Clients choose it with `{ planId, provider: "stripe" }`.
-
-`BillingService`, the database schema and the routers don't change. Use `test/razorpayProvider.test.ts` as the template for the adapter's tests.
-
-## Migrating linkTracker
-
-| linkTracker today | With billing-engine |
+| Subject | Rule |
 |---|---|
-| `RazorpayService`, `PaymentController`, `paymentApi.ts`, `webhookApi.ts` | `billing.checkoutRouter` / `billing.webhookRouter` |
-| `payment_orders`, `payment_events` | `billing_orders`, `billing_events` (old tables can stay for history) |
-| `UserService.upgradeUser` | `onPaymentSucceeded` hook: `transaction.update(User, { id: order.customerId }, { tier })` |
+| Signatures | billing-engine calculates an HMAC-SHA256 signature from the raw body. It compares the signatures with a timing-safe function. |
+| Duplicate events | billing-engine stores each event one time in `billing_events`. If an event arrives again, the response status is `duplicate`. |
+| Two success events | Razorpay sends `order.paid` and `payment.captured` for one payment. billing-engine calls `onPaymentSucceeded` only one time. |
+| Amount check | If the paid amount is different from the order amount, billing-engine does not apply the payment. It records the cause in `failure_reason`. |
+| Unknown orders | If no order has the provider order ID, billing-engine records the event and skips it. |
+| Payment retry | A failed order can change to `paid` when the customer pays again. |
+| Refunds | A full refund changes the order to `refunded`. A partial refund does not change the status. `onPaymentRefunded` occurs for both. |
+
+For a skipped event, the response status is `200`. Thus, the payment provider does not send the event again.
+
+An order has one of these statuses: `created`, `paid`, `failed`, or `refunded`. These changes are possible:
+
+- `created` to `paid`
+- `created` to `failed`
+- `failed` to `paid`
+- `paid` to `refunded`
+
+Refer to [docs/06-webhooks.md](docs/06-webhooks.md).
+
+## Source structure
+
+| Location | Content |
+|---|---|
+| `src/createBillingEngine.ts` | The main entry point. It connects all the parts. |
+| `src/domain/` | The business rules. This part does not know the payment provider. |
+| `src/providers/PaymentProvider.ts` | The adapter interface. |
+| `src/providers/razorpay/` | The Razorpay adapter. Only this directory knows Razorpay. |
+| `src/data-access/` | The TypeORM entities, the repository, the SQL schema, and the migration. |
+| `src/entry-points/http/` | The Express routers and the error handler. |
+| `src/cli/` | The `init` and `sql` commands. |
+
+## Add a payment provider
+
+1. Create a directory in `src/providers/` for the new provider.
+2. Write a class that implements the `PaymentProvider` interface.
+3. Export the class from an `index.ts` file in the new directory.
+4. Add a subpath for the new directory to `exports` in `package.json`.
+5. Add an entry for the provider to `src/cli/providerScaffolds.ts`.
+6. Write the tests. Use `test/razorpayProvider.test.ts` as an example.
+7. Add the new adapter to the `providers` list in your application.
+
+You do not change `BillingService`, the database schema, or the routers.
+
+Refer to [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md) for the full procedure.
+
+## Migrate linkTracker
+
+| Current linkTracker component | Replacement |
+|---|---|
+| `RazorpayService`, `PaymentController` | billing-engine |
+| `paymentApi.ts` | `billing.checkoutRouter` |
+| `webhookApi.ts` | `billing.webhookRouter` |
+| `UserService.upgradeUser` | The `onPaymentSucceeded` hook |
+| `payment_orders`, `payment_events` | `billing_orders`, `billing_events` |
 | `PG_KEY_ID`, `PG_KEY_SECRET`, `WEBHOOK_SECRET` | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
-| `POST /api/payment/create-payment-order` `{ subscriptionType }` | `POST /api/billing/orders` `{ planId }` |
-| webhook URL `/webhook/payments` | `/webhooks/razorpay`; update it in the Razorpay dashboard |
+| `POST /api/payment/create-payment-order` with `{ subscriptionType }` | `POST /api/billing/orders` with `{ planId }` |
+| Webhook URL `/webhook/payments` | Webhook URL `/webhooks/razorpay` |
+
+Keep the old tables. They contain the payment history.
+
+CAUTION: Change the webhook URL in the Razorpay dashboard only after you deploy the new code. If you change it first, Razorpay sends events to a path that does not exist.
+
+Refer to [docs/08-migrate-linktracker.md](docs/08-migrate-linktracker.md) for the full procedure.
 
 ## Development
 
-```bash
-yarn install
-yarn test        # node:test via tsx
-yarn typecheck
-yarn build
-```
+1. Install the dependencies:
+
+    ```bash
+    yarn install
+    ```
+
+2. Run the tests:
+
+    ```bash
+    yarn test
+    ```
+
+3. Do a type check:
+
+    ```bash
+    yarn typecheck
+    ```
+
+4. Build the package:
+
+    ```bash
+    yarn build
+    ```
+
+Refer to [docs/10-development.md](docs/10-development.md).
+
+If a problem occurs, refer to [docs/09-troubleshooting.md](docs/09-troubleshooting.md).
