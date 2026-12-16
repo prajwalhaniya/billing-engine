@@ -11,8 +11,13 @@ export function formatMoneyTotals(totals: MoneyTotal[]): string {
     return totals.map((total) => formatMoney(total.amountMinor, total.currency)).join(" + ");
 }
 
-export function toMinorUnits(majorAmount: string): number {
-    return Math.round(Number(majorAmount) * 100);
+export function parseMajorAmount(typedAmount: string): number | null {
+    const digits = typedAmount.replace(/[₹$,\s]/g, "");
+    if (!/^\d+(\.\d{1,2})?$/.test(digits)) {
+        return null;
+    }
+    const amountMinor = Math.round(Number(digits) * 100);
+    return amountMinor > 0 ? amountMinor : null;
 }
 
 export function toMajorUnits(amountMinor: number): string {

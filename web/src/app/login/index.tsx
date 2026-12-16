@@ -62,7 +62,7 @@ export function LoginPage() {
         <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-blue-600 via-blue-700 to-blue-600 p-4">
             <Card className="w-full max-w-sm shadow-xl">
                 <CardHeader className="text-center">
-                    <CardTitle className="text-2xl">➤ API4Pe</CardTitle>
+                    <CardTitle className="text-2xl">➤ Billing Engine</CardTitle>
                     <CardDescription>{isSetup ? "Create the admin account for this installation." : "Sign in to your payments dashboard."}</CardDescription>
                 </CardHeader>
                 <CardContent>

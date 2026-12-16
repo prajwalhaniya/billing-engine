@@ -34,6 +34,18 @@ check_requirements() {
     [ -f "$ENV_FILE" ] || fail "$ENV_FILE does not exist. Run: cp .env.example .env  and set the values."
 }
 
+check_configuration() {
+    (cd "$ROOT_DIR" && node --env-file="$ENV_FILE" --import tsx --input-type=module -e '
+        const { loadHubConfig } = await import("./src/hub/config.ts");
+        try {
+            loadHubConfig(process.env);
+        } catch (error) {
+            console.error(error.message);
+            process.exit(1);
+        }
+    ') || fail "Fix the values in $ENV_FILE (see .env.example), then run the script again."
+}
+
 install_dependencies() {
     if [ ! -d "$ROOT_DIR/node_modules" ]; then
         echo "Installing backend dependencies..."
@@ -90,6 +102,7 @@ start_production() {
 
 check_requirements
 install_dependencies
+check_configuration
 
 case "$MODE" in
     dev) start_development ;;

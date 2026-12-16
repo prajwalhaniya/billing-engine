@@ -41,7 +41,10 @@ export interface HubConfig {
 export function loadHubConfig(env: NodeJS.ProcessEnv): HubConfig {
     const parsed = HubEnv.safeParse(env);
     if (!parsed.success) {
-        const problems = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+        const problems = parsed.error.issues.map((issue) => {
+            const variableName = issue.path.join(".");
+            return env[variableName] === undefined ? `${variableName} is not set` : `${variableName}: ${issue.message}`;
+        });
         throw new Error(`Invalid hub configuration:\n  ${problems.join("\n  ")}`);
     }
     const hubEnv = parsed.data;

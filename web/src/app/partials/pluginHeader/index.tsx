@@ -21,7 +21,7 @@ export default function PluginHeader() {
             <Breadcrumb>
                 <BreadcrumbList>
                     <BreadcrumbItem className="hidden md:block">
-                        <BreadcrumbLink href="/overview">API4Pe</BreadcrumbLink>
+                        <BreadcrumbLink href="/overview">Billing Engine</BreadcrumbLink>
                     </BreadcrumbItem>
                     <BreadcrumbSeparator className="hidden md:block" />
                     <BreadcrumbItem>

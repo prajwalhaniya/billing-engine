@@ -31,7 +31,7 @@ export function AppSidebar() {
         <Sidebar className="bg-gradient-to-b from-blue-600 via-blue-700 to-blue-600 shadow-xl rounded-r-2xl">
             <SidebarHeader>
                 <div className="flex items-center justify-center py-4">
-                    <span className="text-2xl font-extrabold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-600 bg-clip-text text-transparent">➤ API4Pe</span>
+                    <span className="text-2xl font-extrabold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-600 bg-clip-text text-transparent">➤ Billing Engine</span>
                 </div>
             </SidebarHeader>
             <SidebarContent className="px-2">

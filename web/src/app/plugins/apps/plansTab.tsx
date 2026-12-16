@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Pause, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
 import {
     AlertDialog,
@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatMoney, toMajorUnits, toMinorUnits } from "@/lib/money";
+import { useToast } from "@/hooks/use-toast";
+import { formatMoney, parseMajorAmount, toMajorUnits } from "@/lib/money";
 import type { BillingInterval, Plan } from "@/lib/types";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/services";
 
@@ -24,10 +25,22 @@ interface PlanForm {
     billingInterval: BillingInterval;
 }
 
+interface PlanBody {
+    name: string;
+    amountMinor: number;
+    currency: string;
+    billingInterval: BillingInterval;
+}
+
+type PlanBodyResult = { body: PlanBody; error?: undefined } | { body?: undefined; error: string };
+
 const EMPTY_PLAN_FORM: PlanForm = { name: "", price: "", currency: "INR", billingInterval: "monthly" };
 
 export function PlansTab({ appId }: { appId: string }) {
+    const { toast } = useToast();
     const [plans, setPlans] = useState<Plan[]>([]);
+    const [createError, setCreateError] = useState("");
+    const [editError, setEditError] = useState("");
     const [newPlan, setNewPlan] = useState<PlanForm>(EMPTY_PLAN_FORM);
     const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState<PlanForm>(EMPTY_PLAN_FORM);
@@ -42,49 +55,65 @@ export function PlansTab({ appId }: { appId: string }) {
         loadPlans();
     }, [loadPlans]);
 
-    const createPlan = async () => {
-        if (!newPlan.name || Number(newPlan.price) <= 0) {
+    const createPlan = async (event: FormEvent) => {
+        event.preventDefault();
+        const { body, error } = buildPlanBody(newPlan);
+        setCreateError(error ?? "");
+        if (!body) {
             return;
         }
-        await apiPost(`/apps/${appId}/plans`, toPlanBody(newPlan));
+        await runAndReload(() => apiPost(`/apps/${appId}/plans`, body), `${body.name} added`);
         setNewPlan(EMPTY_PLAN_FORM);
-        await loadPlans();
     };
 
     const startEditing = (plan: Plan) => {
+        setEditError("");
         setEditingPlanId(plan.id);
         setEditForm({ name: plan.name, price: toMajorUnits(plan.amountMinor), currency: plan.currency, billingInterval: plan.billingInterval });
     };
 
-    const saveEdit = async (planId: string) => {
-        await apiPatch(`/plans/${planId}`, toPlanBody(editForm));
+    const saveEdit = async (event: FormEvent, planId: string) => {
+        event.preventDefault();
+        const { body, error } = buildPlanBody(editForm);
+        setEditError(error ?? "");
+        if (!body) {
+            return;
+        }
+        await runAndReload(() => apiPatch(`/plans/${planId}`, body), `${body.name} updated`);
         setEditingPlanId(null);
-        await loadPlans();
     };
 
     const toggleSales = async (plan: Plan) => {
-        await apiPatch(`/plans/${plan.id}`, { isActive: !plan.isActive });
-        await loadPlans();
+        const message = plan.isActive ? `${plan.name} is no longer for sale` : `${plan.name} is for sale again`;
+        await runAndReload(() => apiPatch(`/plans/${plan.id}`, { isActive: !plan.isActive }), message);
     };
 
     const archiveConfirmed = async () => {
         if (!planToArchive) {
             return;
         }
-        await apiDelete(`/plans/${planToArchive.id}`);
+        await runAndReload(() => apiDelete(`/plans/${planToArchive.id}`), `${planToArchive.name} archived`);
         setPlanToArchive(null);
+    };
+
+    const runAndReload = async (request: () => Promise<unknown>, successMessage: string) => {
+        await request();
+        toast({ title: successMessage });
         await loadPlans();
     };
 
     return (
         <div className="space-y-4">
             <Card>
-                <CardContent className="grid grid-cols-1 gap-3 py-4 md:grid-cols-5">
-                    <PlanFields form={newPlan} onChange={setNewPlan} />
-                    <Button onClick={createPlan}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add plan
-                    </Button>
+                <CardContent className="space-y-2 py-4">
+                    <form onSubmit={(event) => createPlan(event).catch(ignoreReportedError)} className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                        <PlanFields form={newPlan} onChange={setNewPlan} />
+                        <Button type="submit">
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add plan
+                        </Button>
+                    </form>
+                    {createError && <p className="text-sm text-red-600">{createError}</p>}
                 </CardContent>
             </Card>
 
@@ -94,16 +123,19 @@ export function PlansTab({ appId }: { appId: string }) {
                 <Card key={plan.id} className={plan.isActive ? "" : "opacity-60"}>
                     <CardContent className="flex items-center justify-between gap-3 py-4">
                         {editingPlanId === plan.id ? (
-                            <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-5">
-                                <PlanFields form={editForm} onChange={setEditForm} />
-                                <div className="flex gap-2">
-                                    <Button size="sm" onClick={() => saveEdit(plan.id)}>
-                                        <Save className="h-4 w-4" />
-                                    </Button>
-                                    <Button size="sm" variant="ghost" onClick={() => setEditingPlanId(null)}>
-                                        <X className="h-4 w-4" />
-                                    </Button>
-                                </div>
+                            <div className="w-full space-y-2">
+                                <form onSubmit={(event) => saveEdit(event, plan.id).catch(ignoreReportedError)} className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                                    <PlanFields form={editForm} onChange={setEditForm} />
+                                    <div className="flex gap-2">
+                                        <Button type="submit" size="sm" title="Save">
+                                            <Save className="h-4 w-4" />
+                                        </Button>
+                                        <Button type="button" size="sm" variant="ghost" title="Cancel" onClick={() => setEditingPlanId(null)}>
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                </form>
+                                {editError && <p className="text-sm text-red-600">{editError}</p>}
                             </div>
                         ) : (
                             <>
@@ -116,7 +148,7 @@ export function PlansTab({ appId }: { appId: string }) {
                                     </p>
                                 </div>
                                 <div className="flex gap-1">
-                                    <Button size="sm" variant="ghost" title={plan.isActive ? "Stop selling" : "Resume selling"} onClick={() => toggleSales(plan)}>
+                                    <Button size="sm" variant="ghost" title={plan.isActive ? "Stop selling" : "Resume selling"} onClick={() => toggleSales(plan).catch(ignoreReportedError)}>
                                         {plan.isActive ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                                     </Button>
                                     <Button size="sm" variant="ghost" title="Edit" onClick={() => startEditing(plan)}>
@@ -142,7 +174,7 @@ export function PlansTab({ appId }: { appId: string }) {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={archiveConfirmed}>
+                        <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => archiveConfirmed().catch(ignoreReportedError)}>
                             Archive plan
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -156,10 +188,10 @@ function PlanFields({ form, onChange }: { form: PlanForm; onChange: (form: PlanF
     return (
         <>
             <Input placeholder="Plan name" value={form.name} onChange={(event) => onChange({ ...form, name: event.target.value })} />
-            <Input type="number" min="1" step="0.01" placeholder="Price, e.g. 499" value={form.price} onChange={(event) => onChange({ ...form, price: event.target.value })} />
+            <Input inputMode="decimal" placeholder="Price, e.g. 499" value={form.price} onChange={(event) => onChange({ ...form, price: event.target.value })} />
             <Input placeholder="Currency" maxLength={3} value={form.currency} onChange={(event) => onChange({ ...form, currency: event.target.value.toUpperCase() })} />
             <select
-                className="h-9 rounded-md border bg-white px-2 text-sm"
+                className="h-10 rounded-md border bg-white px-2 text-sm"
                 value={form.billingInterval}
                 onChange={(event) => onChange({ ...form, billingInterval: event.target.value as BillingInterval })}
             >
@@ -170,6 +202,25 @@ function PlanFields({ form, onChange }: { form: PlanForm; onChange: (form: PlanF
     );
 }
 
-function toPlanBody(form: PlanForm) {
-    return { name: form.name, amountMinor: toMinorUnits(form.price), currency: form.currency, billingInterval: form.billingInterval };
+function buildPlanBody(form: PlanForm): PlanBodyResult {
+    const name = form.name.trim();
+    if (!name) {
+        return { error: "Enter a plan name." };
+    }
+    if (!form.price.trim()) {
+        return { error: "Enter a price." };
+    }
+    const amountMinor = parseMajorAmount(form.price);
+    if (amountMinor === null) {
+        return { error: `"${form.price}" is not a valid price. Enter an amount such as 499, 1,499 or 14.99.` };
+    }
+    const currency = form.currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) {
+        return { error: "Enter a 3-letter currency code, such as INR." };
+    }
+    return { body: { name, amountMinor, currency, billingInterval: form.billingInterval } };
+}
+
+function ignoreReportedError() {
+    // apiPost/apiPatch/apiDelete already showed the failure in a toast.
 }
