@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 #
 # Usage:
-#   ./start.sh         development: backend with auto-restart + dashboard dev server
-#   ./start.sh prod    production: build both, then run one server that also serves the dashboard
+#   ./start.sh         development: backend + dashboard + documentation, all with live reload
+#   ./start.sh prod    production: build backend and dashboard, then run one server
 #
-# Set DASHBOARD_PORT to change the development dashboard port (default 5173).
+# Ports in development: PORT from .env (backend, default 3005),
+# DASHBOARD_PORT (default 5173), DOCS_PORT (default 4321). Each can be overridden from the shell.
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
+DOCS_DIR="$ROOT_DIR/docs"
 MODE="${1:-dev}"
 MIN_NODE_MAJOR=20
+MIN_DOCS_NODE_VERSION="22.23.4"
 DASHBOARD_PORT="${DASHBOARD_PORT:-5173}"
+DOCS_PORT="${DOCS_PORT:-4321}"
+RUNNING_PIDS=()
 
 fail() {
     echo "error: $*" >&2
@@ -57,35 +62,101 @@ install_dependencies() {
     fi
 }
 
+require_free_port() {
+    local port="$1" label="$2" variable="$3"
+    command -v lsof >/dev/null || return 0
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        fail "Port $port ($label) is already in use. Stop the other program, or start with a different $variable, for example: $variable=$((port + 100)) ./start.sh"
+    fi
+}
+
+is_node_at_least() {
+    "$1" -e '
+        const current = process.versions.node.split(".").map(Number);
+        const minimum = process.argv[1].split(".").map(Number);
+        for (let index = 0; index < 3; index++) {
+            if (current[index] !== minimum[index]) process.exit(current[index] > minimum[index] ? 0 : 1);
+        }
+    ' "$2"
+}
+
+find_docs_node_dir() {
+    local current_node
+    current_node="$(command -v node)"
+    if is_node_at_least "$current_node" "$MIN_DOCS_NODE_VERSION"; then
+        dirname "$current_node"
+        return
+    fi
+
+    local nvm_script="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+    [ -s "$nvm_script" ] || return 0
+    local nvm_node
+    nvm_node="$(set +eu; . "$nvm_script" >/dev/null 2>&1; nvm which "$(cat "$DOCS_DIR/.nvmrc")" 2>/dev/null)" || true
+    if [ -x "$nvm_node" ] && is_node_at_least "$nvm_node" "$MIN_DOCS_NODE_VERSION"; then
+        dirname "$nvm_node"
+    fi
+}
+
+all_running() {
+    local pid
+    for pid in "$@"; do
+        kill -0 "$pid" 2>/dev/null || return 1
+    done
+}
+
 start_development() {
-    local hub_port hub_url backend_pid dashboard_pid
-    hub_port="$(read_env_value PORT)"
+    local hub_port hub_url docs_node_dir
+    hub_port="${PORT:-$(read_env_value PORT)}"
     hub_port="${hub_port:-3005}"
     hub_url="http://localhost:$hub_port"
+    docs_node_dir="$(find_docs_node_dir)"
 
-    (cd "$ROOT_DIR" && exec node --env-file="$ENV_FILE" --import tsx --watch src/hub/main.ts) &
-    backend_pid=$!
+    require_free_port "$hub_port" "backend" "PORT"
+    require_free_port "$DASHBOARD_PORT" "dashboard" "DASHBOARD_PORT"
+    if [ -n "$docs_node_dir" ]; then
+        require_free_port "$DOCS_PORT" "documentation" "DOCS_PORT"
+        if [ ! -d "$DOCS_DIR/node_modules" ]; then
+            echo "Installing documentation dependencies..."
+            (cd "$DOCS_DIR" && PATH="$docs_node_dir:$PATH" yarn install --frozen-lockfile)
+        fi
+    fi
 
-    (cd "$ROOT_DIR/web" && HUB_URL="$hub_url" exec node_modules/.bin/vite --host 127.0.0.1 --port "$DASHBOARD_PORT" --strictPort) &
-    dashboard_pid=$!
-
-    stop_both() {
+    stop_all() {
         trap - INT TERM EXIT
         echo
-        echo "Stopping backend and dashboard..."
-        kill "$backend_pid" "$dashboard_pid" 2>/dev/null || true
-        wait "$backend_pid" "$dashboard_pid" 2>/dev/null || true
+        echo "Stopping all processes..."
+        if [ "${#RUNNING_PIDS[@]}" -gt 0 ]; then
+            kill "${RUNNING_PIDS[@]}" 2>/dev/null || true
+            wait "${RUNNING_PIDS[@]}" 2>/dev/null || true
+        fi
     }
-    trap 'stop_both; exit 0' INT TERM
-    trap stop_both EXIT
+    trap 'stop_all; exit 0' INT TERM
+    trap stop_all EXIT
 
-    echo "Backend:   $hub_url"
-    echo "Dashboard: http://127.0.0.1:$DASHBOARD_PORT  (press Ctrl+C to stop both)"
+    (cd "$ROOT_DIR" && PORT="$hub_port" exec node --env-file="$ENV_FILE" --import tsx --watch src/hub/main.ts) &
+    RUNNING_PIDS+=($!)
 
-    while kill -0 "$backend_pid" 2>/dev/null && kill -0 "$dashboard_pid" 2>/dev/null; do
+    (cd "$ROOT_DIR/web" && HUB_URL="$hub_url" exec node_modules/.bin/vite --host 127.0.0.1 --port "$DASHBOARD_PORT" --strictPort) &
+    RUNNING_PIDS+=($!)
+
+    if [ -n "$docs_node_dir" ]; then
+        (cd "$DOCS_DIR" && PATH="$docs_node_dir:$PATH" exec node_modules/.bin/astro dev --host 127.0.0.1 --port "$DOCS_PORT" --ignore-lock) &
+        RUNNING_PIDS+=($!)
+    fi
+
+    echo "Backend:       $hub_url"
+    echo "Dashboard:     http://127.0.0.1:$DASHBOARD_PORT"
+    if [ -n "$docs_node_dir" ]; then
+        echo "Documentation: http://127.0.0.1:$DOCS_PORT/billing-engine/"
+    else
+        echo "Documentation: not started. It needs Node.js $MIN_DOCS_NODE_VERSION or higher. Install it with: nvm install $(cat "$DOCS_DIR/.nvmrc")" >&2
+    fi
+    echo "Press Ctrl+C to stop all."
+
+    while all_running "${RUNNING_PIDS[@]}"; do
         sleep 1
     done
-    echo "error: the backend or the dashboard stopped unexpectedly. Read the output above for the reason." >&2
+    echo "error: a process stopped unexpectedly. Read the output above for the reason." >&2
     exit 1
 }
 

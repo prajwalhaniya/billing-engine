@@ -92,10 +92,19 @@ To keep the service on after a restart of the server, use a process manager, for
     ./start.sh
     ```
 
-2. Open `http://127.0.0.1:5173`.
-3. To stop the backend and the dashboard, press **Ctrl+C**.
+2. Open the dashboard and the documentation:
 
-In development mode, the backend restarts after each change in `src/`, and the dashboard reloads automatically. If port 5173 is not free, set `DASHBOARD_PORT`, for example `DASHBOARD_PORT=5273 ./start.sh`.
+| Process | Address | Port variable | Default port |
+|---|---|---|---|
+| Backend | `http://localhost:3005` | `PORT` in `.env` | `3005` |
+| Dashboard | `http://127.0.0.1:5173` | `DASHBOARD_PORT` | `5173` |
+| Documentation | `http://127.0.0.1:4321/billing-engine/` | `DOCS_PORT` | `4321` |
+
+3. To stop all processes, press **Ctrl+C**.
+
+In development mode, the backend restarts after each change in `src/`, and the dashboard and the documentation reload automatically. If a port is not free, the script stops and gives the variable to set, for example `DOCS_PORT=4421 ./start.sh`.
+
+The documentation needs Node.js 22.23.4 or higher. If your current Node.js is older, the script uses the version in `docs/.nvmrc` through nvm.
 
 ## Configuration
 
@@ -112,7 +121,7 @@ In development mode, the backend restarts after each change in `src/`, and the d
 
 If a necessary value is not correct, the service does not start. The error message gives the names of the variables.
 
-Refer to [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md#configuration-reference) for all variables.
+Refer to [Configuration](https://prajwalhaniya.github.io/billing-engine/configuration/) for all variables.
 
 ## Connect Razorpay
 
@@ -134,7 +143,7 @@ One Razorpay webhook serves all of your applications.
 
 CAUTION: Use the API key only on your application server. Do not put it in browser code or in a mobile app.
 
-For the full procedure with examples in `curl`, Node.js, and Python, refer to [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md).
+For the full procedure with examples in `curl`, Node.js, and Python, refer to [Integrate your application](https://prajwalhaniya.github.io/billing-engine/integrate-your-application/).
 
 ### Public API
 
@@ -206,7 +215,7 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 
 - The service does not process payments itself. Razorpay processes the payments.
 - Renewal is manual. The customer pays again for each new period. Automatic renewal is not available yet.
-- Razorpay is the only payment provider now. Other providers can connect through the provider adapter interface. Refer to [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md).
+- Razorpay is the only payment provider now. Other providers can connect through the provider adapter interface. Refer to [Add a payment provider](https://prajwalhaniya.github.io/billing-engine/add-payment-provider/).
 
 ## Source structure
 
@@ -218,7 +227,7 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 | `src/providers/` | The payment provider adapters. Only `src/providers/razorpay/` knows Razorpay. |
 | `src/data-access/` | The TypeORM entities, the repository, and the SQL schema for orders and events. |
 | `web/` | The dashboard (React and Vite). |
-| `docs/` | The documentation. |
+| `docs/` | The documentation website (Astro Starlight). The pages are in `docs/src/content/docs/`. |
 | `start.sh` | Starts the service in development or production mode. |
 
 ## Development
@@ -229,7 +238,7 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
     yarn install
     ```
 
-2. Start the backend and the dashboard:
+2. Start the backend, the dashboard, and the documentation:
 
     ```bash
     ./start.sh
@@ -253,13 +262,25 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 
 | Document | Content |
 |---|---|
-| [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) | Install, configure, and operate the service. |
-| [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md) | Connect your application: checkout, access checks, and callback events. |
-| [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md) | Add a new payment provider. |
-| [docs/README.md](docs/README.md) | The list of all documents. |
+| [Overview](https://prajwalhaniya.github.io/billing-engine/overview/) | The parts of the service, the terms, and the payment flow. |
+| [Installation](https://prajwalhaniya.github.io/billing-engine/installation/) | Install, start, update, and stop the service. |
+| [Configuration](https://prajwalhaniya.github.io/billing-engine/configuration/) | All environment variables, HTTPS, and email. |
+| [Razorpay](https://prajwalhaniya.github.io/billing-engine/razorpay/) | Connect Razorpay, and how the service processes payment events. |
+| [Dashboard](https://prajwalhaniya.github.io/billing-engine/dashboard/) | Use the dashboard: apps, plans, payments, customers, and invoices. |
+| [Pricing page](https://prajwalhaniya.github.io/billing-engine/pricing-page/) | The hosted pricing page of each app. |
+| [Integrate your application](https://prajwalhaniya.github.io/billing-engine/integrate-your-application/) | Connect your application: checkout, access checks, and callback events. |
+| [API reference](https://prajwalhaniya.github.io/billing-engine/api-reference/) | All endpoints, fields, events, and errors. |
+| [Billing rules](https://prajwalhaniya.github.io/billing-engine/billing-rules/) | Order status, access periods, refunds, invoices, and jobs. |
+| [Security](https://prajwalhaniya.github.io/billing-engine/security/) | Secrets, keys, signatures, and the rotation of secrets. |
+| [Operations](https://prajwalhaniya.github.io/billing-engine/operations/) | Logs, backups, failed jobs, and troubleshooting. |
+| [Add a payment provider](https://prajwalhaniya.github.io/billing-engine/add-payment-provider/) | Add a new payment provider. |
+| [Development](https://prajwalhaniya.github.io/billing-engine/development/) | Source structure, tests, and builds. |
+| [Library mode](https://prajwalhaniya.github.io/billing-engine/library-mode/) | Use billing-engine inside one Express application. |
 
 All documents use ASD-STE100 Simplified Technical English.
 
+Read the documentation on the website: <https://prajwalhaniya.github.io/billing-engine/>. The sources are in [`docs/`](docs/README.md).
+
 ## Library mode
 
-billing-engine can also operate inside one Express application, without the separate service. Use this mode only if you have one application and do not need the dashboard. Documents 01 to 11 in [`docs/`](docs/README.md) describe the library mode. For library problems, refer to [docs/09-troubleshooting.md](docs/09-troubleshooting.md).
+billing-engine can also operate inside one Express application, without the separate service. Use this mode only if you have one application and do not need the dashboard. Refer to [Library mode](https://prajwalhaniya.github.io/billing-engine/library-mode/).

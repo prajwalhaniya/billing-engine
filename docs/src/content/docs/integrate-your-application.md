@@ -1,6 +1,8 @@
-# Integrate your application
-
-This document tells you how to connect your application to the billing-engine hub. Your application can use any programming language. The examples use `curl`, Node.js, and Python.
+---
+title: "Integrate your application"
+description: "This document tells you how to connect your application to the billing-engine service. Your application can use any programming language. The examples use curl, Node.js, and Python."
+---
+This document tells you how to connect your application to the billing-engine service. Your application can use any programming language. The examples use `curl`, Node.js, and Python.
 
 ## Before you start
 
@@ -8,13 +10,15 @@ Make sure that you have these items:
 
 | Item | Where to get it |
 |---|---|
-| The hub URL | The `PUBLIC_URL` of your hub, for example `https://pay.example.com`. These documents call it `<HUB_URL>`. |
-| An app in the hub | Dashboard > **Apps** > **New app**. Refer to [12-self-hosted-hub.md](12-self-hosted-hub.md#procedure-4-add-an-app). |
+| The service URL | The `PUBLIC_URL` of your service, for example `https://pay.example.com`. This document calls it `<SERVICE_URL>`. |
+| An app in the service | Dashboard > **Apps** > **New app**. Refer to [Dashboard](../dashboard/#procedure-2-add-an-app). |
 | One or more plans | The **Plans** tab of the app. |
 | The app API key | The **Integrate** tab > **Create API key**. The key starts with `sk_`. |
 | The callback signing secret | The **Integrate** tab. The secret starts with `whsec_`. |
 
-CAUTION: Keep the API key and the signing secret only on your server. Do not put them in browser code or in a mobile app. Other persons can read them there and use them to read your customer data.
+:::caution
+Keep the API key and the signing secret only on your server. Do not put them in browser code or in a mobile app. Other persons can read them there and use them to read your customer data.
+:::
 
 ## Integration methods
 
@@ -29,12 +33,12 @@ Select one method to sell. Then add access checks. Callbacks are optional, but r
 
 ## Identify your users
 
-The hub identifies a customer by the email address in each app. You can also give an `externalId`. The `externalId` is the user ID in your application.
+The service identifies a customer by the email address in each app. You can also give an `externalId`. The `externalId` is the user ID in your application.
 
 - Method B can send the `externalId`. Then you can find the customer by your own user ID.
 - Method A cannot send the `externalId`. The customer types the email address on the pricing page. Then you must find the customer by email address.
 
-The hub changes each email address to lowercase before it stores or finds it.
+The service changes each email address to lowercase before it stores or finds it.
 
 ## Method A: Use the hosted pricing page
 
@@ -42,7 +46,7 @@ The hub changes each email address to lowercase before it stores or finds it.
 2. Copy the pricing page URL. It has this format:
 
     ```text
-    <HUB_URL>/pay/<app id>
+    <SERVICE_URL>/pay/<app id>
     ```
 
 3. Add the URL to your application, for example on an **Upgrade** button.
@@ -60,7 +64,7 @@ This method has three parts: your server, your frontend, and the status check.
 1. Send this request from your server:
 
     ```bash
-    curl <HUB_URL>/v1/plans \
+    curl <SERVICE_URL>/v1/plans \
         -H "Authorization: Bearer $BILLING_API_KEY"
     ```
 
@@ -92,7 +96,7 @@ The response contains only the plans that are for sale now.
 1. When the user selects a plan, send this request from your server:
 
     ```bash
-    curl -X POST <HUB_URL>/v1/checkout \
+    curl -X POST <SERVICE_URL>/v1/checkout \
         -H "Authorization: Bearer $BILLING_API_KEY" \
         -H "Content-Type: application/json" \
         -d '{
@@ -123,7 +127,7 @@ The response contains only the plans that are for sale now.
             "currency": "INR",
             "prefill": { "email": "asha@example.com", "name": "Asha Rao", "contact": "+91 98765 43210" }
         },
-        "statusUrl": "<HUB_URL>/v1/orders/ca41bd15-e415-4380-8777-3275cab16565"
+        "statusUrl": "<SERVICE_URL>/v1/orders/ca41bd15-e415-4380-8777-3275cab16565"
     }
     ```
 
@@ -137,16 +141,16 @@ The request body has these fields:
 | `customer.phone` | No | 7 to 20 characters: digits, spaces, dashes, and an optional `+` at the start. |
 | `customer.externalId` | No | Your user ID. Maximum 200 characters. |
 
-The client cannot set the price. The hub always uses the price of the plan.
+The client cannot set the price. The service always uses the price of the plan.
 
 Node.js example for your server:
 
 ```js
-const HUB_URL = process.env.BILLING_HUB_URL;
+const SERVICE_URL = process.env.BILLING_SERVICE_URL;
 const API_KEY = process.env.BILLING_API_KEY;
 
 export async function startCheckout(user, planId) {
-    const response = await fetch(`${HUB_URL}/v1/checkout`, {
+    const response = await fetch(`${SERVICE_URL}/v1/checkout`, {
         method: "POST",
         headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -185,14 +189,16 @@ export async function startCheckout(user, planId) {
 
 3. After the customer pays, ask your server for the order status. Refer to Procedure B4.
 
-CAUTION: Do not give access in the Razorpay `handler` function. The handler runs in the browser, and a customer can change it. Give access only after the hub confirms the payment.
+:::caution
+Do not give access in the Razorpay `handler` function. The handler runs in the browser, and a customer can change it. Give access only after the service confirms the payment.
+:::
 
 ### Procedure B4: Get the order status
 
 1. Send this request from your server:
 
     ```bash
-    curl <HUB_URL>/v1/orders/<orderId> \
+    curl <SERVICE_URL>/v1/orders/<orderId> \
         -H "Authorization: Bearer $BILLING_API_KEY"
     ```
 
@@ -214,7 +220,7 @@ CAUTION: Do not give access in the Razorpay `handler` function. The handler runs
 
 | Status | Meaning |
 |---|---|
-| `created` | The hub did not get the payment confirmation yet. |
+| `created` | The service did not get the payment confirmation yet. |
 | `paid` | Razorpay confirmed the full payment. |
 | `failed` | The last payment attempt failed. The customer can try again. |
 | `refunded` | Razorpay returned the full amount to the customer. |
@@ -226,10 +232,10 @@ An API key can read only the orders of its own app. For an order of a different 
 1. Send one of these requests from your server:
 
     ```bash
-    curl "<HUB_URL>/v1/subscription?externalId=user_42" \
+    curl "<SERVICE_URL>/v1/subscription?externalId=user_42" \
         -H "Authorization: Bearer $BILLING_API_KEY"
 
-    curl "<HUB_URL>/v1/subscription?email=asha@example.com" \
+    curl "<SERVICE_URL>/v1/subscription?email=asha@example.com" \
         -H "Authorization: Bearer $BILLING_API_KEY"
     ```
 
@@ -262,7 +268,7 @@ Node.js example:
 
 ```js
 export async function hasActiveSubscription(userId) {
-    const url = `${HUB_URL}/v1/subscription?externalId=${encodeURIComponent(userId)}`;
+    const url = `${SERVICE_URL}/v1/subscription?externalId=${encodeURIComponent(userId)}`;
     const response = await fetch(url, { headers: { Authorization: `Bearer ${API_KEY}` } });
     const { subscription } = await response.json();
     return subscription?.status === "active";
@@ -273,7 +279,7 @@ Do the check when the user signs in, or when the user opens a paid feature. You 
 
 ## Method D: Get callback events
 
-The hub sends an event to the callback URL of the app when a payment changes. Set the callback URL in the **Settings** tab of the app.
+The service sends an event to the callback URL of the app when a payment changes. Set the callback URL in the **Settings** tab of the app.
 
 ### Event types
 
@@ -285,7 +291,7 @@ The hub sends an event to the callback URL of the app when a payment changes. Se
 
 ### Event format
 
-The hub sends an HTTP `POST` with a JSON body:
+The service sends an HTTP `POST` with a JSON body:
 
 ```json
 {
@@ -319,7 +325,9 @@ The hub sends an HTTP `POST` with a JSON body:
 
 ### Procedure D1: Verify the signature
 
-CAUTION: Verify the signature of each event before you use it. Other persons can send false events to your callback URL.
+:::caution
+Verify the signature of each event before you use it. Other persons can send false events to your callback URL.
+:::
 
 Each event has the header `x-billing-signature`:
 
@@ -393,13 +401,13 @@ def billing_events():
 4. Record the event `id`.
 5. Send a `2xx` status.
 
-The hub waits a maximum of 10 seconds for your response. If your work takes longer, send the response first. Then do the work in the background.
+The service waits a maximum of 10 seconds for your response. If your work takes longer, send the response first. Then do the work in the background.
 
 ### Retries
 
-If your callback URL does not send a `2xx` status in 10 seconds, the hub sends the same event again. The event `id` does not change.
+If your callback URL does not send a `2xx` status in 10 seconds, the service sends the same event again. The event `id` does not change.
 
-The hub tries a maximum of 8 times in approximately 64 minutes:
+The service tries a maximum of 8 times in approximately 64 minutes:
 
 | After attempt | Wait before the next attempt |
 |---|---|
@@ -411,9 +419,11 @@ The hub tries a maximum of 8 times in approximately 64 minutes:
 | 6 | 16 minutes |
 | 7 | 32 minutes |
 
-After 8 attempts, the hub stops. The dashboard cannot send a stopped event again. Thus, also use the access check (Method C). The access check always gives the current state.
+After 8 attempts, the service stops. The dashboard cannot send a stopped event again. To send it again, the admin can use [Operations](../operations/#procedure-4-send-a-failed-job-again). Also use the access check (Method C). The access check always gives the current state.
 
 ## Errors
+
+For all endpoints and fields, refer to [API reference](../api-reference/).
 
 All errors from the `/v1` API have this format:
 
@@ -426,25 +436,25 @@ All errors from the `/v1` API have this format:
 | 400 | `invalid_request` | A field is not valid. The response also contains `issues`. | Correct the field that `message` gives. |
 | 401 | `invalid_api_key` | The API key is not there, is not correct, or was rotated. | Use the current key from the **Integrate** tab. |
 | 404 | `not_found` | The plan or the order does not exist in this app, or the plan is not for sale. | Get the plan IDs again with `GET /v1/plans`. |
-| 502 | `provider_request_failed` | Razorpay rejected the request or did not respond. | Try again. If the error continues, examine the Razorpay keys of the hub. |
-| 500 | `internal_error` | An unexpected error occurred in the hub. | Try again. Examine the log of the hub. |
+| 502 | `provider_request_failed` | Razorpay rejected the request or did not respond. | Try again. If the error continues, examine the Razorpay keys of the service. |
+| 500 | `internal_error` | An unexpected error occurred in the service. | Try again. Examine the log of the service. |
 
 ## Test the integration
 
-1. Use Razorpay test keys in the hub.
+1. Use Razorpay test keys in the service.
 2. Start a checkout with Method A or Method B.
 3. Pay with a Razorpay test card or test UPI ID.
 4. Make sure that the order status changes to `paid`.
 5. Make sure that the access check gives `active`.
 6. If you use callbacks, make sure that your callback URL gets `subscription.activated`.
 
-The hub must reach your callback URL. For a test on your computer, use a tunnel service that gives your local server a public HTTPS URL.
+The service must reach your callback URL. For a test on your computer, use a tunnel service that gives your local server a public HTTPS URL.
 
 ## Checklist
 
 - [ ] The API key and the signing secret are only on your server.
 - [ ] Your application sends `externalId` with each checkout, or your users use the same email address.
-- [ ] Your application gives access only after the hub confirms the payment.
+- [ ] Your application gives access only after the service confirms the payment.
 - [ ] Your callback endpoint verifies the signature.
 - [ ] Your callback endpoint ignores an event `id` that it processed before.
 - [ ] Your callback endpoint responds in less than 10 seconds.

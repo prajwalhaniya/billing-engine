@@ -1,0 +1,43 @@
+---
+title: Billing Engine
+description: Self-hosted subscription and payment service. Sell plans in all of your applications, and see all payments in one dashboard.
+template: splash
+hero:
+    tagline: One billing backend for all of your software. Operate it on your own server. Connect each application through one HTTP API.
+    actions:
+        - text: Install the service
+          link: installation/
+          icon: right-arrow
+        - text: Integrate your application
+          link: integrate-your-application/
+          icon: open-book
+          variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+## Features
+
+<CardGrid>
+    <Card title="One dashboard for all products" icon="seti:pipeline">
+        See the revenue, the payments, and the customers of all of your applications in one place.
+    </Card>
+    <Card title="Integration from any language" icon="puzzle">
+        Share a hosted pricing page. Or use the HTTP API from any programming language.
+    </Card>
+    <Card title="Your money and your data" icon="approve-check">
+        Payments go directly to your own Razorpay account. All other data stays in your own PostgreSQL database.
+    </Card>
+    <Card title="Reliable events" icon="rocket">
+        The service verifies each payment event and ignores duplicates. It sends signed callbacks to your applications.
+    </Card>
+</CardGrid>
+
+## Start here
+
+<CardGrid>
+    <LinkCard title="Overview" description="The parts of the service, the terms, and the payment flow." href="overview/" />
+    <LinkCard title="Installation" description="Install, start, update, and stop the service." href="installation/" />
+    <LinkCard title="Integrate your application" description="Checkout, access checks, and callback events." href="integrate-your-application/" />
+    <LinkCard title="API reference" description="All endpoints, fields, events, and errors." href="api-reference/" />
+</CardGrid>

@@ -1,39 +1,53 @@
 # billing-engine documentation
 
-These documents tell you how to install, configure, operate, and extend billing-engine.
+This directory contains the documentation website of billing-engine. The website uses Astro Starlight.
 
-## Document list
+Read the documentation on the website: <https://prajwalhaniya.github.io/billing-engine/>
 
-| Document | Type | Content |
-|---|---|---|
-| [01-overview.md](01-overview.md) | Description | The function of billing-engine, its parts, and the terms in these documents |
-| [02-installation.md](02-installation.md) | Procedure | Install billing-engine in a host application |
-| [03-configuration.md](03-configuration.md) | Reference | All options for `createBillingEngine` |
-| [04-http-api.md](04-http-api.md) | Reference | The HTTP endpoints, the request bodies, and the responses |
-| [05-frontend-checkout.md](05-frontend-checkout.md) | Procedure | Connect a frontend to the checkout endpoints |
-| [06-webhooks.md](06-webhooks.md) | Description and procedure | Configure webhooks and learn how billing-engine processes events |
-| [07-add-payment-provider.md](07-add-payment-provider.md) | Procedure | Add a new payment provider |
-| [08-migrate-linktracker.md](08-migrate-linktracker.md) | Procedure | Replace the linkTracker Razorpay code with billing-engine |
-| [09-troubleshooting.md](09-troubleshooting.md) | Reference | Problems, causes, and corrective actions |
-| [10-development.md](10-development.md) | Procedure | Build and test billing-engine |
-| [11-customer-queries.md](11-customer-queries.md) | Reference and procedure | Query customers, subscriptions, and orders, and find if an email address is a paid customer |
-| [12-self-hosted-hub.md](12-self-hosted-hub.md) | Description, procedure, and reference | Operate your own payment service for all of your applications, with one dashboard |
-| [13-integrate-your-application.md](13-integrate-your-application.md) | Procedure and reference | Connect your application to the hub: checkout, access checks, and callback events |
+## Pages
 
-## Writing standard
+The pages are Markdown files in [`src/content/docs/`](src/content/docs/). The order of the pages in the menu is in [`astro.config.mjs`](astro.config.mjs).
 
-These documents use ASD-STE100 Simplified Technical English (STE). If you change a document, obey these rules:
+| Page | Content |
+|---|---|
+| [Overview](src/content/docs/overview.md) | The parts of the service, the terms, and the payment flow. |
+| [Installation](src/content/docs/installation.md) | Install, start, update, and stop the service. |
+| [Configuration](src/content/docs/configuration.md) | All environment variables, HTTPS, and email. |
+| [Razorpay](src/content/docs/razorpay.md) | Connect Razorpay, and how the service processes payment events. |
+| [Dashboard](src/content/docs/dashboard.md) | Use the dashboard: apps, plans, payments, customers, and invoices. |
+| [Pricing page](src/content/docs/pricing-page.md) | The hosted pricing page of each app. |
+| [Integrate your application](src/content/docs/integrate-your-application.md) | Checkout, access checks, and callback events. |
+| [API reference](src/content/docs/api-reference.md) | All endpoints, fields, events, and errors. |
+| [Billing rules](src/content/docs/billing-rules.md) | Order status, access periods, refunds, invoices, and jobs. |
+| [Security](src/content/docs/security.md) | Secrets, keys, signatures, and the rotation of secrets. |
+| [Operations](src/content/docs/operations.md) | Logs, backups, failed jobs, and troubleshooting. |
+| [Add a payment provider](src/content/docs/add-payment-provider.md) | Add a new payment provider adapter. |
+| [Development](src/content/docs/development.md) | Source structure, tests, builds, and changes to this documentation. |
+| [Library mode](src/content/docs/library-mode.md) | Use billing-engine inside one Express application. |
+| [About these docs](src/content/docs/about-these-docs.md) | The document list and the writing standard. |
 
-1. Write one instruction in each procedural sentence.
-2. Write the instruction in the imperative (command) form.
-3. Do not write more than 20 words in a procedural sentence.
-4. Do not write more than 25 words in a descriptive sentence.
-5. Use the active voice.
-6. Use only the simple tenses: present, past, and future.
-7. Do not use the "-ing" form of a verb, except in a technical name.
-8. Use one word for one meaning. Use the terms in [01-overview.md](01-overview.md#terms).
-9. Do not write more than six sentences in a paragraph.
-10. Write a warning or a caution before the step that it applies to.
-11. Start a warning or a caution with a command. Then give the reason.
+## Preview the website
 
-Technical names stay as they are in the code, for example `createBillingEngine` and `billing_orders`.
+Use Node.js 22.23.4 or higher.
+
+1. Select the Node.js version and install the dependencies:
+
+    ```bash
+    cd docs
+    nvm use
+    yarn install
+    ```
+
+2. Start the preview:
+
+    ```bash
+    yarn dev
+    ```
+
+3. Open `http://localhost:4321/billing-engine/`.
+
+To build the website and check all links, run `yarn build`.
+
+For the writing rules and the procedure to add a page, refer to [Development](src/content/docs/development.md#procedure-5-change-the-documentation).
+
+When you push a change in `docs/` to `main`, the `Documentation` workflow publishes the website to GitHub Pages.
