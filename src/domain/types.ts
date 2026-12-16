@@ -1,0 +1,60 @@
+import type { EntityManager } from "typeorm";
+import type { BillingOrder } from "../data-access/entities.js";
+
+export type OrderStatus = "created" | "paid" | "failed" | "refunded";
+
+export type BillingEventType =
+    | "payment.authorized"
+    | "payment.succeeded"
+    | "payment.failed"
+    | "payment.refunded"
+    | "ignored";
+
+export interface Plan {
+    amountMinor: number;
+    currency: string;
+    description?: string;
+}
+
+export type PlanCatalog = Record<string, Plan>;
+
+export interface CheckoutRequest {
+    customerId: string;
+    planId: string;
+    providerName?: string;
+}
+
+export interface CheckoutSession {
+    orderId: string;
+    provider: string;
+    planId: string;
+    amountMinor: number;
+    currency: string;
+    checkoutParams: Record<string, unknown>;
+}
+
+export interface PaymentHookContext {
+    order: BillingOrder;
+    transaction: EntityManager;
+}
+
+export interface RefundHookContext extends PaymentHookContext {
+    refundedAmountMinor: number;
+}
+
+export interface BillingHooks {
+    onPaymentSucceeded?(context: PaymentHookContext): Promise<void>;
+    onPaymentFailed?(context: PaymentHookContext): Promise<void>;
+    onPaymentRefunded?(context: RefundHookContext): Promise<void>;
+}
+
+export interface BillingLogger {
+    info(message: string, fields?: Record<string, unknown>): unknown;
+    warn(message: string, fields?: Record<string, unknown>): unknown;
+    error(message: string, fields?: Record<string, unknown>): unknown;
+}
+
+export type WebhookOutcome =
+    | { status: "processed"; eventType: BillingEventType }
+    | { status: "duplicate"; eventType: BillingEventType }
+    | { status: "skipped"; eventType: BillingEventType; reason: string };
