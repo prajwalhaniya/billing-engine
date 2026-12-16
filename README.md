@@ -2,290 +2,224 @@
 
 **One billing backend for all of your software.**
 
-billing-engine is an open-source subscription and payment hub. You operate it on your own server. Use it to sell plans in all of your applications. See all payments and customers in one dashboard.
+billing-engine is an open-source subscription and payment service. You operate it on your own server as a separate service. Your applications connect to it through an HTTP API. You see all payments and customers of all applications in one dashboard.
 
 ## Why billing-engine
 
-When you make more than one product, you must add payments to each product again. Each product needs a checkout, a webhook handler, invoices, and a list of paid customers. billing-engine does this work one time for all of your products.
+When you make more than one product, you must add payments to each product again. Each product needs a checkout, a webhook handler, invoices, and a list of paid customers. billing-engine does this work one time. Your applications only call its API.
 
 ## Features
 
 | Feature | Description |
 |---|---|
 | One dashboard for all products | See the revenue, the payments, and the customers of all of your applications in one place. |
-| Fast integration | Share a hosted pricing page. Or use three API calls from any programming language. |
+| Integration from any language | Share a hosted pricing page. Or use the HTTP API from any programming language. |
 | Your money and your data | Payments go directly to your own Razorpay account. All other data stays in your own PostgreSQL database. |
-| Reliable events | billing-engine verifies each webhook and ignores duplicate events. It sends signed events to your applications and tries again if a delivery fails. |
+| Pricing pages | Each application gets a hosted pricing page. Each plan shows its price and a checklist of its features. |
+| Reliable events | billing-engine verifies each payment webhook and ignores duplicate events. It sends signed events to your applications and tries again if a delivery fails. |
 | Automatic invoices | Each customer gets an invoice by email, with your business details and GST number. |
 | Simple operation | billing-engine is one Node.js process and one PostgreSQL database. It needs no other services. |
 
+## Architecture
+
+```text
+ Your applications                    billing-engine service                 External
+┌──────────────────┐   HTTP API    ┌────────────────────────────────┐
+│ App A (server)   │──────────────▶│ /v1        public API          │
+│ App B (server)   │  API key per  │ /pay       pricing pages       │──────▶ Razorpay
+│ App C (server)   │  application  │ /webhooks  Razorpay events     │◀────── (payments)
+└──────────────────┘               │ /          admin dashboard     │
+         ▲                         │ worker     emails, callbacks   │──────▶ SMTP server
+         │  signed callback events └───────────────┬────────────────┘        (invoices)
+         └─────────────────────────────────────────┤
+                                                   ▼
+                                             PostgreSQL
+```
+
 ## How it works
 
-1. You connect your Razorpay account one time.
-2. You add each of your applications as an app. Each app gets its own plans, API key, and pricing page.
-3. A customer pays on the pricing page, or in your application.
+1. You start billing-engine on your server and connect your Razorpay account one time.
+2. In the dashboard, you add each of your applications as an app. Each app gets its own plans, API key, callback URL, and pricing page.
+3. A customer pays on the pricing page, or in your application through the API.
 4. Razorpay sends the payment event to billing-engine.
-5. billing-engine gives access to the customer, sends the invoice, and sends an event to your application.
+5. billing-engine gives access to the customer, sends the invoice, and sends a signed event to your application.
 6. Your application asks billing-engine if a customer has access.
 
-## Current limits
+## Requirements
 
-- billing-engine does not process payments itself. Razorpay processes the payments.
-- Renewal is manual. The customer pays again for each new period. Automatic renewal is not available yet.
+- Node.js 20 or higher
+- Yarn 1
+- PostgreSQL 13 or higher
+- A Razorpay account
+- Optional: an SMTP server for invoice emails
 
-The full documentation is in [`docs/`](docs/README.md). All documents use ASD-STE100 Simplified Technical English.
+## Install and start
 
-## Modes
+1. Get the source code, and go to its directory.
+2. Create an empty PostgreSQL database:
 
-billing-engine has two modes:
+    ```bash
+    createdb billing
+    ```
 
-| Mode | Use it when | Start here |
-|---|---|---|
-| Self-hosted hub | You have many applications. You want one payment service and one dashboard for all of them. | [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) |
-| Library | You have one Express application. You want payments inside that application. | The library quick start below |
+3. Copy the example configuration:
 
-## Self-hosted hub quick start
+    ```bash
+    cp .env.example .env
+    ```
 
-1. Install Node.js 20 or higher, Yarn 1, and PostgreSQL 13 or higher.
-2. Copy `.env.example` to `.env`.
-3. Set `DATABASE_URL`, `PUBLIC_URL`, `SESSION_SECRET`, and the three `RAZORPAY_*` variables.
-4. Start the hub:
+4. Set the values in `.env`. Refer to [Configuration](#configuration).
+5. Start the service:
 
     ```bash
     ./start.sh prod
     ```
 
-5. Open `PUBLIC_URL` and create the admin account.
-6. Create an app and a plan. Then share the pricing page, or call the `/v1` API from your application.
-7. Connect your application. Refer to [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md).
+6. Open `PUBLIC_URL` in a browser.
+7. Create the admin account.
 
-For development, run `./start.sh`. It starts the backend and the dashboard together. Open `http://127.0.0.1:5173`. Press **Ctrl+C** to stop both.
+The `prod` mode builds the backend and the dashboard. Then it starts one server. The service applies the database migrations at each start.
 
-Refer to [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) for all procedures.
+CAUTION: Use HTTPS for `PUBLIC_URL` in production. With HTTP, other persons can read the session cookie and the payment data.
 
-## Library quick start
+To keep the service on after a restart of the server, use a process manager, for example systemd or PM2. Use `./start.sh prod` as the start command.
 
-In library mode, billing-engine operates inside one Express 5 application that uses TypeORM and PostgreSQL. It creates payment orders, verifies webhook events, and calls your hook functions. Your application decides what the customer gets after a payment.
+### Development mode
 
-Do these steps in the root directory of your application.
-
-1. Add the package:
+1. Run the script without a mode:
 
     ```bash
-    yarn add billing-engine
+    ./start.sh
     ```
 
-2. Create the start files:
+2. Open `http://127.0.0.1:5173`.
+3. To stop the backend and the dashboard, press **Ctrl+C**.
 
-    ```bash
-    npx billing-engine init
-    ```
-
-    This command creates `src/billing/billing.ts` and `src/billing/billing-tables.sql`. It also adds the Razorpay variable names to `.env.example`.
-
-3. Create the database tables:
-
-    ```bash
-    psql "$DATABASE_URL" -f src/billing/billing-tables.sql
-    ```
-
-4. Add the billing entities to your TypeORM `DataSource`:
-
-    ```ts
-    import { billingEntities } from "billing-engine";
-
-    entities: [User, ...billingEntities],
-    ```
-
-5. Mount the webhook router before `express.json()`:
-
-    ```ts
-    import { billing } from "./billing/billing.js";
-
-    app.use("/webhooks", billing.webhookRouter);
-    app.use(express.json());
-    ```
-
-6. Mount the checkout router after your authentication middleware:
-
-    ```ts
-    app.use("/api/billing", verifyRequest(), billing.checkoutRouter);
-    ```
-
-7. Set these environment variables:
-    - `RAZORPAY_KEY_ID`
-    - `RAZORPAY_KEY_SECRET`
-    - `RAZORPAY_WEBHOOK_SECRET`
-
-8. Start the application with `node -r dotenv/config`.
-
-9. In the Razorpay dashboard, set the webhook URL to `https://<your-host>/webhooks/razorpay`.
-
-10. Select these webhook events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
-
-CAUTION: Mount the webhook router before `express.json()`. If `express.json()` reads the body first, billing-engine cannot verify the signature. If your application must parse JSON first, keep the raw body on `req.rawBody`.
-
-CAUTION: Do not call `dotenv.config()` in `server.ts` to load the Razorpay variables. ES modules import `billing.ts` before that call, so the variables are not set.
-
-If you use TypeORM migrations, do not use the SQL file. Add `...billingMigrations` to the `migrations` list of your `DataSource`.
-
-Refer to [docs/02-installation.md](docs/02-installation.md) for the full procedure.
-
-## Command-line tool
-
-| Command | Function |
-|---|---|
-| `npx billing-engine init` | Creates the start files. |
-| `npx billing-engine sql` | Writes the database schema to the standard output. |
-
-The `init` command has these options:
-
-| Option | Default | Function |
-|---|---|---|
-| `--provider <name>` | `razorpay` | Selects the payment provider. |
-| `--out <directory>` | `src/billing` | Sets the directory for the new files. |
-| `--data-source <path>` | `../dal/dataSource.js` | Sets the import path of your `DataSource`. |
-| `--force` | Not set | Replaces the files if they exist. |
+In development mode, the backend restarts after each change in `src/`, and the dashboard reloads automatically. If port 5173 is not free, set `DASHBOARD_PORT`, for example `DASHBOARD_PORT=5273 ./start.sh`.
 
 ## Configuration
 
-Write the configuration in `src/billing/billing.ts`:
+| Variable | Necessary | Function |
+|---|---|---|
+| `DATABASE_URL` | Yes | The PostgreSQL connection string. |
+| `PUBLIC_URL` | Yes | The address of the service, for example `https://pay.example.com`. |
+| `SESSION_SECRET` | Yes | Signs the dashboard sessions. Minimum 32 characters. Make one with `openssl rand -hex 32`. |
+| `RAZORPAY_KEY_ID` | Yes | The Razorpay key ID. |
+| `RAZORPAY_KEY_SECRET` | Yes | The Razorpay key secret. |
+| `RAZORPAY_WEBHOOK_SECRET` | Yes | The Razorpay webhook secret. |
+| `PORT` | No | The HTTP port. The default is `3005`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | No | The SMTP server for invoice emails. Without them, the service sends no invoices. |
 
-```ts
-export const billing = createBillingEngine({
-    dataSource: AppDataSource,
-    providers: [RazorpayProvider.fromEnv()],
-    plans: {
-        pro: { amountMinor: 1499, currency: "INR", durationDays: 30 },
-        premium: { amountMinor: 9999, currency: "INR", durationDays: 365 },
-    },
-    resolveCustomer: (request) => request.user && { id: request.user.userId, email: request.user.email },
-    hooks: {
-        async onPaymentSucceeded({ order, transaction }) {
-            await transaction.update(User, { id: order.customerId }, { tier: TIER_BY_PLAN[order.planId] });
-        },
-        async onPaymentFailed({ order, transaction }) {},
-        async onPaymentRefunded({ order, transaction, refundedAmountMinor }) {},
-    },
-    logger,
-    captureAuthorizedPayments: false,
-});
+If a necessary value is not correct, the service does not start. The error message gives the names of the variables.
+
+Refer to [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md#configuration-reference) for all variables.
+
+## Connect Razorpay
+
+1. In the Razorpay dashboard, go to **Account & Settings > Webhooks**.
+2. Add a webhook with the URL `<PUBLIC_URL>/webhooks/razorpay`.
+3. Use the value of `RAZORPAY_WEBHOOK_SECRET` as the secret.
+4. Select these events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
+
+One Razorpay webhook serves all of your applications.
+
+## Connect your application
+
+1. In the dashboard, click **Apps** > **New app**.
+2. Add one or more plans. For each plan, type the features that the customer gets.
+3. In the **Integrate** tab, click **Create API key**. Keep the key in the secrets of your application server.
+4. Optional: in the **Settings** tab, set the callback URL of your application.
+5. Sell with the hosted pricing page, or with the API.
+6. Check access with the API before you give paid features.
+
+CAUTION: Use the API key only on your application server. Do not put it in browser code or in a mobile app.
+
+For the full procedure with examples in `curl`, Node.js, and Python, refer to [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md).
+
+### Public API
+
+All requests need the header `Authorization: Bearer <app API key>`. An API key can read only the data of its own app.
+
+| Method | Path | Function |
+|---|---|---|
+| `GET` | `/v1/plans` | Lists the plans that the app sells now, with their prices and features. |
+| `POST` | `/v1/checkout` | Starts a payment. Body: `{ planId, customer: { email, name?, phone?, externalId? } }`. Returns the parameters for the Razorpay widget. |
+| `GET` | `/v1/orders/<orderId>` | Returns the status of one order: `created`, `paid`, `failed`, or `refunded`. |
+| `GET` | `/v1/subscription?externalId=<user id>` | Returns the subscription of one customer. You can also use `?email=<address>`. |
+
+Example access check:
+
+```bash
+curl "<PUBLIC_URL>/v1/subscription?externalId=user_42" \
+    -H "Authorization: Bearer $BILLING_API_KEY"
 ```
 
-| Option | Function |
+```json
+{
+    "subscription": {
+        "status": "active",
+        "planId": "46344643-1d76-4c1f-af72-4bd95bd07cd8",
+        "planName": "Pro",
+        "currentPeriodStart": "2026-12-17T10:30:00.000Z",
+        "currentPeriodEnd": "2027-01-17T10:30:00.000Z"
+    }
+}
+```
+
+Each error has an HTTP status code and this body: `{ "error": { "code": "...", "message": "..." } }`.
+
+### Callback events
+
+If an app has a callback URL, the service sends these events to it:
+
+| Event | Time |
 |---|---|
-| `providers` | The payment provider adapters. The first adapter is the default. |
-| `plans` | The products. Write each amount in minor units, for example paise. |
-| `resolveCustomer` | Returns the ID and the email address of the signed-in user. The email address is necessary. |
-| `hooks` | The functions that billing-engine calls after a status change. |
-| `logger` | Optional. Any logger with `info`, `warn`, and `error` methods, for example winston. |
-| `captureAuthorizedPayments` | Optional. Set it to `true` only if automatic capture is off in Razorpay. |
+| `subscription.activated` | A payment succeeded. The customer has access now. |
+| `payment.failed` | A payment attempt failed. |
+| `payment.refunded` | Razorpay processed a refund. |
 
-Each hook gets a TypeORM `transaction`. The transaction holds a lock on the order row. Your changes and the status change commit together.
+Each event has an `x-billing-signature` header. Verify it with the signing secret from the **Integrate** tab before you use the event. If your server does not send a `2xx` status, the service sends the event again, a maximum of 8 times in approximately 64 minutes.
 
-If a hook throws an error, the transaction rolls back. The payment provider then sends the event again.
+## Service endpoints
 
-CAUTION: Use the `transaction` parameter for all database changes in a hook. If you use a different connection, the changes do not roll back after an error.
+| Path | User | Function |
+|---|---|---|
+| `/` | Admin | The dashboard: apps, plans, payments, customers, and invoice settings. |
+| `/dashboard/api` | Dashboard | The API of the dashboard. A session cookie gives access. |
+| `/v1` | Your application servers | The public API. An app API key gives access. |
+| `/pay/<app id>` | Customers | The hosted pricing page of an app. |
+| `/webhooks/razorpay` | Razorpay | Payment events. |
+| `/health` | Monitors | Returns `{ "status": "ok" }`. |
 
-Refer to [docs/03-configuration.md](docs/03-configuration.md) for all options.
-
-## HTTP API
-
-| Method | Path | Request | Response |
-|---|---|---|---|
-| `GET` | `/api/billing/plans` | None | `200 { plans }` |
-| `POST` | `/api/billing/orders` | `{ planId, provider? }` | `201 { orderId, amountMinor, currency, checkoutParams }` |
-| `GET` | `/api/billing/orders/:orderId` | None | `200 { orderId, status, planId, amountMinor, paidAt, ... }` |
-| `POST` | `/webhooks/:provider` | The provider event | `200 { status, eventType }` |
-
-The client sends only the plan ID. The amount always comes from `plans`.
-
-Only the customer who created an order can read it.
-
-Each error has an HTTP status code and this body: `{ error: { code, message } }`.
-
-For Razorpay, `checkoutParams` contains `key`, `order_id`, `amount`, and `currency`. Give these values to the checkout widget:
-
-```js
-const checkout = await api.post("/api/billing/orders", { planId: "pro" });
-new Razorpay({ ...checkout.checkoutParams, handler: () => waitForPayment(checkout.orderId) }).open();
-```
-
-The webhook event is the source of truth. After the checkout, read `GET /api/billing/orders/:orderId` until the status is `paid`.
-
-CAUTION: Do not give access to the customer from the Razorpay `handler` function. The handler runs in the browser, and a customer can change it.
-
-Refer to [docs/04-http-api.md](docs/04-http-api.md) and [docs/05-frontend-checkout.md](docs/05-frontend-checkout.md).
-
-## Operation
-
-billing-engine obeys these rules:
+## Payment rules
 
 | Subject | Rule |
 |---|---|
-| Signatures | billing-engine calculates an HMAC-SHA256 signature from the raw body. It compares the signatures with a timing-safe function. |
-| Duplicate events | billing-engine stores each event one time in `billing_events`. If an event arrives again, the response status is `duplicate`. |
-| Two success events | Razorpay sends `order.paid` and `payment.captured` for one payment. billing-engine calls `onPaymentSucceeded` only one time. |
-| Amount check | If the paid amount is different from the order amount, billing-engine does not apply the payment. It records the cause in `failure_reason`. |
-| Unknown orders | If no order has the provider order ID, billing-engine records the event and skips it. |
-| Payment retry | A failed order can change to `paid` when the customer pays again. |
-| Refunds | A full refund changes the order to `refunded`. A partial refund does not change the status. `onPaymentRefunded` occurs for both. |
+| Price | The price always comes from the plan. A client cannot set the amount. |
+| Signatures | The service verifies each Razorpay webhook with HMAC-SHA256 and a timing-safe comparison. |
+| Duplicate events | The service stores each event one time. If an event arrives again, the service does not apply it again. |
+| Amount check | If the paid amount is different from the order amount, the service does not give access. It records the cause. |
+| Access period | A monthly plan gives one calendar month. A yearly plan gives twelve calendar months. A new payment for the same plan adds a period to the end of the current period. |
+| Refunds | A full refund cancels the subscription. A partial refund does not change it. |
 
-For a skipped event, the response status is `200`. Thus, the payment provider does not send the event again.
+## Current limits
 
-An order has one of these statuses: `created`, `paid`, `failed`, or `refunded`. These changes are possible:
-
-- `created` to `paid`
-- `created` to `failed`
-- `failed` to `paid`
-- `paid` to `refunded`
-
-Refer to [docs/06-webhooks.md](docs/06-webhooks.md).
+- The service does not process payments itself. Razorpay processes the payments.
+- Renewal is manual. The customer pays again for each new period. Automatic renewal is not available yet.
+- Razorpay is the only payment provider now. Other providers can connect through the provider adapter interface. Refer to [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md).
 
 ## Source structure
 
 | Location | Content |
 |---|---|
-| `src/createBillingEngine.ts` | The main entry point. It connects all the parts. |
-| `src/domain/` | The business rules. This part does not know the payment provider. |
-| `src/providers/PaymentProvider.ts` | The adapter interface. |
-| `src/providers/razorpay/` | The Razorpay adapter. Only this directory knows Razorpay. |
-| `src/data-access/` | The TypeORM entities, the repository, the SQL schema, and the migration. |
-| `src/entry-points/http/` | The Express routers and the error handler. |
-| `src/cli/` | The `init` and `sql` commands. |
-
-## Add a payment provider
-
-1. Create a directory in `src/providers/` for the new provider.
-2. Write a class that implements the `PaymentProvider` interface.
-3. Export the class from an `index.ts` file in the new directory.
-4. Add a subpath for the new directory to `exports` in `package.json`.
-5. Add an entry for the provider to `src/cli/providerScaffolds.ts`.
-6. Write the tests. Use `test/razorpayProvider.test.ts` as an example.
-7. Add the new adapter to the `providers` list in your application.
-
-You do not change `BillingService`, the database schema, or the routers.
-
-Refer to [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md) for the full procedure.
-
-## Migrate linkTracker
-
-| Current linkTracker component | Replacement |
-|---|---|
-| `RazorpayService`, `PaymentController` | billing-engine |
-| `paymentApi.ts` | `billing.checkoutRouter` |
-| `webhookApi.ts` | `billing.webhookRouter` |
-| `UserService.upgradeUser` | The `onPaymentSucceeded` hook |
-| `payment_orders`, `payment_events` | `billing_orders`, `billing_events` |
-| `PG_KEY_ID`, `PG_KEY_SECRET`, `WEBHOOK_SECRET` | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
-| `POST /api/payment/create-payment-order` with `{ subscriptionType }` | `POST /api/billing/orders` with `{ planId }` |
-| Webhook URL `/webhook/payments` | Webhook URL `/webhooks/razorpay` |
-
-Keep the old tables. They contain the payment history.
-
-CAUTION: Change the webhook URL in the Razorpay dashboard only after you deploy the new code. If you change it first, Razorpay sends events to a path that does not exist.
-
-Refer to [docs/08-migrate-linktracker.md](docs/08-migrate-linktracker.md) for the full procedure.
+| `src/hub/` | The service: configuration, HTTP routers, apps, plans, customers, subscriptions, invoices, reports, and the job worker. |
+| `src/hub/main.ts` | The start point of the service. |
+| `src/domain/` | The payment rules. This part does not know the payment provider. |
+| `src/providers/` | The payment provider adapters. Only `src/providers/razorpay/` knows Razorpay. |
+| `src/data-access/` | The TypeORM entities, the repository, and the SQL schema for orders and events. |
+| `web/` | The dashboard (React and Vite). |
+| `docs/` | The documentation. |
+| `start.sh` | Starts the service in development or production mode. |
 
 ## Development
 
@@ -295,10 +229,10 @@ Refer to [docs/08-migrate-linktracker.md](docs/08-migrate-linktracker.md) for th
     yarn install
     ```
 
-2. Run the tests:
+2. Start the backend and the dashboard:
 
     ```bash
-    yarn test
+    ./start.sh
     ```
 
 3. Do a type check:
@@ -307,12 +241,25 @@ Refer to [docs/08-migrate-linktracker.md](docs/08-migrate-linktracker.md) for th
     yarn typecheck
     ```
 
-4. Build the package:
+4. Run the tests. The end-to-end tests need a PostgreSQL database where they can create databases:
 
     ```bash
-    yarn build
+    TEST_DATABASE_URL=postgres://localhost/postgres yarn test
     ```
 
-Refer to [docs/10-development.md](docs/10-development.md).
+    If you do not set `TEST_DATABASE_URL`, the end-to-end tests are skipped.
 
-If a problem occurs, refer to [docs/09-troubleshooting.md](docs/09-troubleshooting.md).
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) | Install, configure, and operate the service. |
+| [docs/13-integrate-your-application.md](docs/13-integrate-your-application.md) | Connect your application: checkout, access checks, and callback events. |
+| [docs/07-add-payment-provider.md](docs/07-add-payment-provider.md) | Add a new payment provider. |
+| [docs/README.md](docs/README.md) | The list of all documents. |
+
+All documents use ASD-STE100 Simplified Technical English.
+
+## Library mode
+
+billing-engine can also operate inside one Express application, without the separate service. Use this mode only if you have one application and do not need the dashboard. Documents 01 to 11 in [`docs/`](docs/README.md) describe the library mode. For library problems, refer to [docs/09-troubleshooting.md](docs/09-troubleshooting.md).
