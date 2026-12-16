@@ -1,19 +1,41 @@
 # billing-engine
 
-billing-engine is a library for one-time payments. It operates in an Express 5 application that uses TypeORM and PostgreSQL.
+**One billing backend for all of your software.**
 
-billing-engine does these tasks:
+billing-engine is an open-source subscription and payment hub. You operate it on your own server. Use it to sell plans in all of your applications. See all payments and customers in one dashboard.
 
-- It creates payment orders with a payment provider.
-- It verifies and stores webhook events.
-- It changes the status of each order.
-- It calls your hook functions after a status change.
+## Why billing-engine
 
-Your application does one task. It decides what the customer gets after a payment.
+When you make more than one product, you must add payments to each product again. Each product needs a checkout, a webhook handler, invoices, and a list of paid customers. billing-engine does this work one time for all of your products.
 
-Each payment provider connects through one adapter interface. billing-engine contains an adapter for Razorpay.
+## Features
+
+| Feature | Description |
+|---|---|
+| One dashboard for all products | See the revenue, the payments, and the customers of all of your applications in one place. |
+| Fast integration | Share a hosted pricing page. Or use three API calls from any programming language. |
+| Your money and your data | Payments go directly to your own Razorpay account. All other data stays in your own PostgreSQL database. |
+| Reliable events | billing-engine verifies each webhook and ignores duplicate events. It sends signed events to your applications and tries again if a delivery fails. |
+| Automatic invoices | Each customer gets an invoice by email, with your business details and GST number. |
+| Simple operation | billing-engine is one Node.js process and one PostgreSQL database. It needs no other services. |
+
+## How it works
+
+1. You connect your Razorpay account one time.
+2. You add each of your applications as an app. Each app gets its own plans, API key, and pricing page.
+3. A customer pays on the pricing page, or in your application.
+4. Razorpay sends the payment event to billing-engine.
+5. billing-engine gives access to the customer, sends the invoice, and sends an event to your application.
+6. Your application asks billing-engine if a customer has access.
+
+## Current limits
+
+- billing-engine does not process payments itself. Razorpay processes the payments.
+- Renewal is manual. The customer pays again for each new period. Automatic renewal is not available yet.
 
 The full documentation is in [`docs/`](docs/README.md). All documents use ASD-STE100 Simplified Technical English.
+
+## Modes
 
 billing-engine has two modes:
 
@@ -41,6 +63,8 @@ For development, run `./start.sh`. It starts the backend and the dashboard toget
 Refer to [docs/12-self-hosted-hub.md](docs/12-self-hosted-hub.md) for all procedures.
 
 ## Library quick start
+
+In library mode, billing-engine operates inside one Express 5 application that uses TypeORM and PostgreSQL. It creates payment orders, verifies webhook events, and calls your hook functions. Your application decides what the customer gets after a payment.
 
 Do these steps in the root directory of your application.
 
