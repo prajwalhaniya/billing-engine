@@ -41,14 +41,14 @@ Do not put secrets in source control, in a build, in browser code, or in a mobil
 
 | Table | Personal data |
 |---|---|
-| `hub_customers` | Email address, name, phone number, and external ID. |
-| `billing_orders` | Email address and name of the customer. |
+| `subscribers` | Email address, name, phone number, and external ID. |
+| `billing_orders` | Email address and name of the subscriber. |
 | `billing_events` | The full Razorpay event. It can contain the email address, the phone number, and payment method details. |
 
 The service does not store card numbers. Razorpay processes all card data.
 
 :::caution
-Protect the database and its backups. They contain personal data of your customers.
+Protect the database and its backups. They contain personal data of your subscribers.
 :::
 
 ## Procedure 1: Rotate the Razorpay key
@@ -113,7 +113,7 @@ The dashboard cannot change a callback signing secret now. Use the database:
 3. Change the secret in the database:
 
     ```sql
-    UPDATE hub_apps SET webhook_secret = '<new secret>' WHERE id = '<app id>';
+    UPDATE apps SET webhook_secret = '<new secret>' WHERE id = '<app id>';
     ```
 
 4. When the callbacks verify with the new secret, remove the old secret from your application.

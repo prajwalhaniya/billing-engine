@@ -41,9 +41,9 @@ check_requirements() {
 
 check_configuration() {
     (cd "$ROOT_DIR" && node --env-file="$ENV_FILE" --import tsx --input-type=module -e '
-        const { loadHubConfig } = await import("./src/hub/config.ts");
+        const { loadServerConfig } = await import("./src/core/config.ts");
         try {
-            loadHubConfig(process.env);
+            loadServerConfig(process.env);
         } catch (error) {
             console.error(error.message);
             process.exit(1);
@@ -105,13 +105,13 @@ all_running() {
 }
 
 start_development() {
-    local hub_port hub_url docs_node_dir
-    hub_port="${PORT:-$(read_env_value PORT)}"
-    hub_port="${hub_port:-3005}"
-    hub_url="http://localhost:$hub_port"
+    local server_port server_url docs_node_dir
+    server_port="${PORT:-$(read_env_value PORT)}"
+    server_port="${server_port:-3005}"
+    server_url="http://localhost:$server_port"
     docs_node_dir="$(find_docs_node_dir)"
 
-    require_free_port "$hub_port" "backend" "PORT"
+    require_free_port "$server_port" "backend" "PORT"
     require_free_port "$DASHBOARD_PORT" "dashboard" "DASHBOARD_PORT"
     if [ -n "$docs_node_dir" ]; then
         require_free_port "$DOCS_PORT" "documentation" "DOCS_PORT"
@@ -133,10 +133,10 @@ start_development() {
     trap 'stop_all; exit 0' INT TERM
     trap stop_all EXIT
 
-    (cd "$ROOT_DIR" && PORT="$hub_port" exec node --env-file="$ENV_FILE" --import tsx --watch src/hub/main.ts) &
+    (cd "$ROOT_DIR" && PORT="$server_port" exec node --env-file="$ENV_FILE" --import tsx --watch src/core/main.ts) &
     RUNNING_PIDS+=($!)
 
-    (cd "$ROOT_DIR/web" && HUB_URL="$hub_url" exec node_modules/.bin/vite --host 127.0.0.1 --port "$DASHBOARD_PORT" --strictPort) &
+    (cd "$ROOT_DIR/web" && SERVER_URL="$server_url" exec node_modules/.bin/vite --host 127.0.0.1 --port "$DASHBOARD_PORT" --strictPort) &
     RUNNING_PIDS+=($!)
 
     if [ -n "$docs_node_dir" ]; then
@@ -144,7 +144,7 @@ start_development() {
         RUNNING_PIDS+=($!)
     fi
 
-    echo "Backend:       $hub_url"
+    echo "Backend:       $server_url"
     echo "Dashboard:     http://127.0.0.1:$DASHBOARD_PORT"
     if [ -n "$docs_node_dir" ]; then
         echo "Documentation: http://127.0.0.1:$DOCS_PORT/billing-engine/"
@@ -168,7 +168,7 @@ start_production() {
 
     echo "Starting server: $(read_env_value PUBLIC_URL)"
     cd "$ROOT_DIR"
-    exec node --env-file="$ENV_FILE" dist/hub/main.js
+    exec node --env-file="$ENV_FILE" dist/core/main.js
 }
 
 check_requirements

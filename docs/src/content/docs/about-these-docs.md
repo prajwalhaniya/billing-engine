@@ -12,10 +12,10 @@ These documents tell you how to install, operate, and integrate the billing-engi
 | [Installation](../installation/) | Procedure | Install, start, update, and stop the service |
 | [Configuration](../configuration/) | Reference | All environment variables, HTTPS, and email |
 | [Razorpay](../razorpay/) | Procedure and description | Connect Razorpay, and how the service processes payment events |
-| [Dashboard](../dashboard/) | Procedure | Use the dashboard: apps, plans, payments, customers, and invoices |
+| [Dashboard](../dashboard/) | Procedure | Use the dashboard: apps, plans, payments, subscribers, and invoices |
 | [Pricing page](../pricing-page/) | Description and procedure | The hosted pricing page of each app |
 | [Integrate your application](../integrate-your-application/) | Procedure | Connect your application: checkout, access checks, and callback events |
-| [API reference](../api-reference/) | Reference | All endpoints, request bodies, responses, events, and errors |
+| [API reference](../api/) | Reference | All endpoints, request bodies, responses, events, and errors |
 | [Billing rules](../billing-rules/) | Description | Order status, access periods, refunds, invoices, and jobs |
 | [Security](../security/) | Description and procedure | Secrets, keys, signatures, and the rotation of secrets |
 | [Operations](../operations/) | Procedure and reference | Logs, health, backups, failed jobs, and troubleshooting |
@@ -30,7 +30,7 @@ These documents tell you how to install, operate, and integrate the billing-engi
 | Install the service | [Installation](../installation/), then [Razorpay](../razorpay/) |
 | Sell your first plan | [Dashboard](../dashboard/), then [Pricing page](../pricing-page/) |
 | Connect an application | [Integrate your application](../integrate-your-application/) |
-| Find an endpoint or an error code | [API reference](../api-reference/) |
+| Find an endpoint or an error code | [API reference](../api/) |
 | Correct a problem | [Operations](../operations/#troubleshooting) |
 
 ## Writing standard
@@ -49,4 +49,4 @@ These documents use ASD-STE100 Simplified Technical English (STE). If you change
 10. Write a warning or a caution before the step that it applies to.
 11. Start a warning or a caution with a command. Then give the reason.
 
-Technical names stay as they are in the code, for example `PUBLIC_URL` and `hub_jobs`.
+Technical names stay as they are in the code, for example `PUBLIC_URL` and `jobs`.

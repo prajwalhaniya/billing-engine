@@ -1,7 +1,7 @@
 {
     "name": "billing-engine",
     "version": "0.1.0",
-    "description": "Self-hosted payments hub for indie developers, and a provider-agnostic payments library for Express + TypeORM apps",
+    "description": "Self-hosted payment and subscription service for indie developers, and a provider-agnostic payments library for Express + TypeORM apps",
     "type": "module",
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
@@ -16,18 +16,17 @@
         }
     },
     "bin": {
-        "billing-engine": "./dist/cli/index.js",
-        "billing-hub": "./dist/hub/main.js"
+        "billing-server": "./dist/core/main.js"
     },
     "files": [
         "dist"
     ],
     "scripts": {
-        "dev": "node --env-file=.env --import tsx --watch src/hub/main.ts",
+        "dev": "node --env-file=.env --import tsx --watch src/core/main.ts",
         "dev:web": "yarn --cwd web dev",
         "build": "rimraf ./dist && tsc -p tsconfig.build.json",
         "build:web": "yarn --cwd web install --frozen-lockfile && yarn --cwd web build",
-        "start": "node dist/hub/main.js",
+        "start": "node dist/core/main.js",
         "typecheck": "tsc --noEmit",
         "test": "node --import tsx --test --test-timeout=60000 \"test/**/*.test.ts\"",
         "prepare": "npm run build"

@@ -8,27 +8,29 @@ Use these procedures to change, test, and build the service.
 
 | Location | Content |
 |---|---|
-| `src/hub/main.ts` | The start point of the service. It loads the configuration, applies the migrations, and starts the server and the job worker. |
-| `src/hub/config.ts` | Reads and examines the environment variables. Only this file reads `process.env`. |
-| `src/hub/http/` | The Express application, the routers, the authentication, the input schemas, and the error handler. |
-| `src/hub/auth/` | Admin setup, sign-in, sessions, and password hashes. |
-| `src/hub/apps/`, `src/hub/plans/`, `src/hub/customers/` | Apps, API keys, plans, and customers. |
-| `src/hub/subscriptions/` | Access periods and subscriptions. |
-| `src/hub/checkout/` | Checkouts and order status. |
-| `src/hub/reports/` | The queries of the dashboard pages. |
-| `src/hub/invoices/`, `src/hub/mail/` | Invoice details, invoice HTML, and SMTP. |
-| `src/hub/jobs/` | The job queue, the job worker, and the job handlers. |
-| `src/hub/pages/` | The HTML of the pricing page. |
-| `src/hub/billingHooks.ts` | Connects payment changes to subscriptions and jobs. |
-| `src/hub/entities.ts`, `src/hub/schema.ts` | The TypeORM entities and the SQL migrations of the service tables. |
+| `src/core/main.ts` | The start point of the service. It loads the configuration, applies the migrations, and starts the server and the job worker. |
+| `src/core/config.ts` | Reads and examines the environment variables. Only this file reads `process.env`. |
+| `src/core/http/` | The Express application, the routers, the authentication, the input schemas, and the error handler. |
+| `src/core/auth/` | Admin setup, sign-in, sessions, and password hashes. |
+| `src/core/apps/`, `src/core/plans/` | Apps, API keys, and plans. |
+| `src/core/subscribers/` | Subscribers: the users of each app. |
+| `src/core/subscriptions/` | Subscriptions, access periods, grants, cancellations, and their history. This part does not know about orders. `paymentListener.ts` connects it to the payments part. |
+| `src/core/payments/` | Checkouts, order status, and the payment hooks. The hooks tell a `PaymentOutcomeListener` about paid and refunded orders. This part does not know about subscriptions. |
+| `src/core/appEvents.ts` | Puts the callback events for the apps in the job queue. |
+| `src/core/reports/` | The queries of the dashboard pages. |
+| `src/core/invoices/`, `src/core/mail/` | Invoice details, invoice HTML, and SMTP. |
+| `src/core/jobs/` | The job queue, the job worker, and the job handlers. |
+| `src/core/pages/` | The HTML of the pricing page. |
+| `src/core/entities/` | The TypeORM entities of the service tables, one entity in each file. `index.ts` contains the list of all service entities. |
+| `src/core/schema.ts` | The SQL migrations of the service tables. |
 | `src/domain/` | The payment rules: orders, events, and status changes. This part does not know the provider. |
 | `src/providers/` | The provider interface and the Razorpay adapter. |
-| `src/data-access/` | The entities, the repository, and the migrations of the order and event tables. |
+| `src/data-access/` | The repository and the migrations of the order and event tables. The entities are in `src/data-access/entities/`. |
 | `src/entry-points/http/` | The payment webhook router. Library mode also uses the checkout router. |
-| `src/cli/`, `src/createBillingEngine.ts` | Library mode only. Refer to [Library mode](../library-mode/). |
+| `src/createBillingEngine.ts` | Library mode only. Refer to [Library mode](../library-mode/). |
 | `web/` | The dashboard: React, Vite, and Tailwind. |
 | `docs/` | The documentation website: Astro Starlight. The pages are in `docs/src/content/docs/`. |
-| `test/` | The tests. `test/hub/` contains the tests of the service. |
+| `test/` | The tests. `test/core/` contains the tests of the service. |
 | `start.sh` | Starts the service in development or production mode. |
 
 ## Procedure 1: Start for development
@@ -79,11 +81,11 @@ The end-to-end tests need `TEST_DATABASE_URL`. It must point to a PostgreSQL dat
 
 | File | Scope |
 |---|---|
-| `test/hub/hubFlow.test.ts` | The full flow on a real database: setup, apps, plans, keys, checkout, payment event, subscription, jobs, callbacks, reports, pricing page, and schema drift. |
-| `test/hub/billingPeriods.test.ts` | Access period calculation. |
-| `test/hub/security.test.ts` | Passwords, API keys, callback signatures, and HTML escaping. |
+| `test/core/serverFlow.test.ts` | The full flow on a real database: setup, apps, plans, keys, checkout, payment event, subscription, subscribers, grants, cancellations, jobs, callbacks, reports, pricing page, and schema drift. |
+| `test/core/billingPeriods.test.ts` | Access period calculation. |
+| `test/core/security.test.ts` | Passwords, API keys, callback signatures, and HTML escaping. |
 | `test/billingService.test.ts` | The payment rules with an in-memory repository. |
-| `test/customerSubscription.test.ts` | The subscription calculation of library mode. |
+| `test/subscriberSubscription.test.ts` | The subscription calculation of library mode. |
 | `test/razorpayProvider.test.ts` | The Razorpay adapter. |
 | `test/httpRouters.test.ts` | The webhook router and the library checkout router. |
 
@@ -91,10 +93,10 @@ Each test name has three parts: the unit, the condition, and the expected result
 
 ## Procedure 3: Change the database schema
 
-1. Add the column or the table to the entity in `src/hub/entities.ts`.
-2. Add a new migration class to `src/hub/schema.ts`. Write the SQL with `IF NOT EXISTS`.
+1. Add the column to the entity file, for example `src/core/entities/planEntity.ts`. For a new table, make a new `<name>Entity.ts` file in `src/core/entities/`. Then add the class to the list in `src/core/entities/index.ts`.
+2. Add a new migration class to `src/core/schema.ts`. Write the SQL with `IF NOT EXISTS`.
 3. Give each index and each constraint the same name in the entity and in the SQL.
-4. Add the migration class to `hubMigrations` in `src/hub/hubRuntime.ts`.
+4. Add the migration class to `serverMigrations` in `src/core/serverRuntime.ts`.
 5. Run the tests.
 6. Make sure that the test `finds no drift` passes.
 
@@ -179,5 +181,5 @@ When you push a change in `docs/` to `main`, the `Documentation` workflow builds
 - Use the names of the business domain. Do not use names such as `data` or `result`.
 - Do not write comments if a better name can give the same information.
 - Validate all external input with a `zod` schema at the HTTP boundary.
-- Throw `HubError` or `BillingError` for errors that the client can correct.
+- Throw `ServerError` or `BillingError` for errors that the client can correct.
 - Keep the route handlers short. Put the work in a service function.

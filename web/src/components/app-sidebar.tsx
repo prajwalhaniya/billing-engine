@@ -12,7 +12,7 @@ const NAVIGATION: NavSection[] = [
             { title: "Overview", icon: ChartNoAxesCombined, url: "/overview" },
             { title: "Apps", icon: LayoutGrid, url: "/apps" },
             { title: "Payments", icon: CreditCard, url: "/payments" },
-            { title: "Customers", icon: Users, url: "/customers" },
+            { title: "Subscribers", icon: Users, url: "/subscribers" },
         ],
     },
     {

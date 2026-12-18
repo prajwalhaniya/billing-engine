@@ -1,6 +1,7 @@
 export type BillingInterval = "monthly" | "yearly";
 export type OrderStatus = "created" | "paid" | "failed" | "refunded";
-export type SubscriberStatus = "active" | "expired" | "cancelled";
+export type SubscriberStatus = "active" | "expired" | "cancelled" | "none";
+export type SubscriptionSource = "payment" | "manual";
 
 export interface Session {
     authenticated: boolean;
@@ -56,8 +57,8 @@ export interface Payment {
     appId: string;
     appName: string;
     planName: string | null;
-    customerEmail: string | null;
-    customerName: string | null;
+    subscriberEmail: string | null;
+    subscriberName: string | null;
     status: OrderStatus;
     amountMinor: number;
     currency: string;
@@ -66,22 +67,62 @@ export interface Payment {
     createdAt: string;
 }
 
-export interface Subscriber {
-    customerId: string;
+export interface SubscriberRow {
+    subscriberId: string;
     appId: string;
     appName: string;
     email: string;
     name: string | null;
     phone: string | null;
     externalId: string | null;
-    planId: string;
-    planName: string;
-    amountMinor: number;
-    currency: string;
-    billingInterval: BillingInterval;
+    createdAt: string;
+    planId: string | null;
+    planName: string | null;
+    amountMinor: number | null;
+    currency: string | null;
+    billingInterval: BillingInterval | null;
     status: SubscriberStatus;
-    currentPeriodStart: string;
+    source: SubscriptionSource | null;
+    currentPeriodStart: string | null;
+    currentPeriodEnd: string | null;
+}
+
+export interface SubscriberProfile {
+    id: string;
+    appId: string;
+    appName: string;
+    externalId: string | null;
+    email: string;
+    name: string | null;
+    phone: string | null;
+    createdAt: string;
+}
+
+export interface Subscription {
+    status: SubscriberStatus;
+    planId: string | null;
+    planName: string | null;
+    features: string[];
+    currentPeriodStart: string | null;
+    currentPeriodEnd: string | null;
+    source: SubscriptionSource | null;
+    cancelledAt: string | null;
+}
+
+export interface SubscriptionChange {
+    action: "activated" | "renewed" | "granted" | "cancelled" | "refunded";
+    actor: "payment" | "admin" | "app";
+    actorName: string | null;
+    planId: string;
     currentPeriodEnd: string;
+    orderId: string | null;
+    note: string | null;
+    createdAt: string;
+}
+
+export interface SubscriberDetail {
+    subscriber: SubscriberProfile;
+    subscription: Subscription;
 }
 
 export interface MoneyTotal {
@@ -102,7 +143,7 @@ export interface Overview {
     last30DaysVolume: MoneyTotal[];
     paidPayments: number;
     activeSubscriptions: number;
-    customers: number;
+    subscribers: number;
     revenueByApp: AppRevenue[];
     recentPayments: Payment[];
 }

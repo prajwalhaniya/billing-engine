@@ -25,6 +25,10 @@ function reportError(error: unknown): never {
     throw error;
 }
 
+export function ignoreReportedError() {
+    // The api* helpers already showed the failure in a toast.
+}
+
 export async function apiGet<T>(path: string, params?: Record<string, unknown>): Promise<T> {
     return (await api.get<T>(path, { params }).catch(reportError)).data;
 }

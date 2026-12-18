@@ -60,7 +60,7 @@ Do not put `.env` in source control. Other persons can use the secrets in it to 
     ./start.sh prod
     ```
 
-2. Make sure that the output contains `billing hub listening`.
+2. Make sure that the output contains `billing server listening`.
 3. Open `PUBLIC_URL` in a browser.
 4. Create the admin account. The password must have a minimum of 10 characters.
 

@@ -78,7 +78,7 @@ describe("webhook router behind express.json()", () => {
     });
 });
 
-function customerFromHeaders(request: express.Request) {
+function subscriberFromHeaders(request: express.Request) {
     const id = request.header("x-user-id");
     if (!id) {
         return undefined;
@@ -100,7 +100,7 @@ describe("checkout router", () => {
 
     before(async () => {
         const app = express();
-        app.use("/billing", createCheckoutRouter(service, customerFromHeaders, silentLogger));
+        app.use("/billing", createCheckoutRouter(service, subscriberFromHeaders, silentLogger));
         ({ server, baseUrl } = await startServer(app));
     });
     after(() => server.close());
@@ -118,19 +118,19 @@ describe("checkout router", () => {
 
         const checkout = await response.json();
         const storedOrder = repository.orders.find((order) => order.id === checkout.orderId);
-        assert.equal(storedOrder?.customerEmail, "asha@example.com");
+        assert.equal(storedOrder?.subscriberEmail, "asha@example.com");
         assert.equal(storedOrder?.accessDurationDays, 30);
-        assert.equal(provider.createdOrders.at(-1)?.customer.email, "asha@example.com");
+        assert.equal(provider.createdOrders.at(-1)?.subscriber.email, "asha@example.com");
     });
 
-    it("when the signed-in customer has no valid email, responds 422 customer_email_required", async () => {
+    it("when the signed-in subscriber has no valid email, responds 422 subscriber_email_required", async () => {
         const response = await postOrder({ planId: "pro" }, "user_1", "not-an-email");
 
         assert.equal(response.status, 422);
-        assert.equal((await response.json()).error.code, "customer_email_required");
+        assert.equal((await response.json()).error.code, "subscriber_email_required");
     });
 
-    it("when a signed-in customer picks a plan, responds 201 with the checkout session", async () => {
+    it("when a signed-in subscriber picks a plan, responds 201 with the checkout session", async () => {
         const response = await postOrder({ planId: "pro" }, "user_1");
 
         assert.equal(response.status, 201);
@@ -139,7 +139,7 @@ describe("checkout router", () => {
         assert.equal(checkout.provider, "fakepay");
     });
 
-    it("when the customer is not signed in, responds 401", async () => {
+    it("when the subscriber is not signed in, responds 401", async () => {
         const response = await postOrder({ planId: "pro" });
 
         assert.equal(response.status, 401);
@@ -152,7 +152,7 @@ describe("checkout router", () => {
         assert.equal((await response.json()).error.code, "invalid_request");
     });
 
-    it("when another customer asks for the order, responds 404", async () => {
+    it("when another subscriber asks for the order, responds 404", async () => {
         const checkout = await (await postOrder({ planId: "pro" }, "user_1")).json();
 
         const response = await fetch(`${baseUrl}/billing/orders/${checkout.orderId}`, {
@@ -174,38 +174,38 @@ describe("checkout router", () => {
     });
 });
 
-describe("current customer endpoints", () => {
+describe("current subscriber endpoints", () => {
     const { service, repository } = createTestBillingService();
     let server: Server;
     let baseUrl: string;
 
     before(async () => {
         const app = express();
-        app.use("/billing", createCheckoutRouter(service, customerFromHeaders, silentLogger));
+        app.use("/billing", createCheckoutRouter(service, subscriberFromHeaders, silentLogger));
         ({ server, baseUrl } = await startServer(app));
     });
     after(() => server.close());
 
-    async function payForPlan(customerId: string, planId: string, paidAt: Date) {
-        await service.createCheckout({ customer: { id: customerId, email: `${customerId}@example.com` }, planId });
+    async function payForPlan(subscriberId: string, planId: string, paidAt: Date) {
+        await service.createCheckout({ subscriber: { id: subscriberId, email: `${subscriberId}@example.com` }, planId });
         const order = repository.orders.at(-1)!;
         order.status = "paid";
         order.paidAt = paidAt;
         return order;
     }
 
-    it("when the customer is not signed in, responds 401", async () => {
+    it("when the subscriber is not signed in, responds 401", async () => {
         const response = await fetch(`${baseUrl}/billing/me`);
 
         assert.equal(response.status, 401);
     });
 
-    it("when the customer never paid, returns their profile with no subscription", async () => {
+    it("when the subscriber never paid, returns their profile with no subscription", async () => {
         const response = await fetch(`${baseUrl}/billing/me`, { headers: userHeaders("new_user", "New@Example.com") });
 
         assert.equal(response.status, 200);
         assert.deepEqual(await response.json(), {
-            customer: { id: "new_user", email: "new@example.com" },
+            subscriber: { id: "new_user", email: "new@example.com" },
             subscription: {
                 status: "none",
                 planId: null,
@@ -217,7 +217,7 @@ describe("current customer endpoints", () => {
         });
     });
 
-    it("when the customer paid for a 30-day plan, returns the plan and the expiry date", async () => {
+    it("when the subscriber paid for a 30-day plan, returns the plan and the expiry date", async () => {
         const paidAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const order = await payForPlan("payer", "pro", paidAt);
 
@@ -229,14 +229,37 @@ describe("current customer endpoints", () => {
         assert.equal(subscription.expiresAt, new Date(paidAt.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString());
     });
 
-    it("lists only the signed-in customer's orders, newest first", async () => {
+    it("lists only the signed-in subscriber's orders, newest first", async () => {
         await payForPlan("lister", "pro", new Date());
-        await service.createCheckout({ customer: { id: "someone_else", email: "x@example.com" }, planId: "pro" });
+        await service.createCheckout({ subscriber: { id: "someone_else", email: "x@example.com" }, planId: "pro" });
 
         const { orders } = await (await fetch(`${baseUrl}/billing/me/orders`, { headers: userHeaders("lister") })).json();
 
         assert.equal(orders.length, 1);
         assert.equal(orders[0].status, "paid");
         assert.equal(orders[0].accessDurationDays, 30);
+    });
+
+    it("pages through the subscriber's orders with a cursor", async () => {
+        for (let index = 0; index < 3; index++) {
+            await service.createCheckout({ subscriber: { id: "pager", email: "pager@example.com" }, planId: "pro" });
+        }
+
+        const first = await (await fetch(`${baseUrl}/billing/me/orders?limit=2`, { headers: userHeaders("pager") })).json();
+        const second = await (
+            await fetch(`${baseUrl}/billing/me/orders?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`, { headers: userHeaders("pager") })
+        ).json();
+
+        assert.equal(first.orders.length, 2);
+        assert.equal(second.orders.length, 1);
+        assert.equal(second.nextCursor, null);
+        const allIds = [...first.orders, ...second.orders].map((order: { orderId: string }) => order.orderId);
+        assert.equal(new Set(allIds).size, 3);
+    });
+
+    it("when the cursor is not valid, responds 400", async () => {
+        const response = await fetch(`${baseUrl}/billing/me/orders?cursor=garbage`, { headers: userHeaders("pager") });
+
+        assert.equal(response.status, 400);
     });
 });

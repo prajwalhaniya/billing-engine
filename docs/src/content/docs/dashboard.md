@@ -1,8 +1,8 @@
 ---
 title: "Dashboard"
-description: "The admin uses the dashboard to manage apps, plans, payments, customers, and invoices. Open PUBLIC_URL in a browser to use it."
+description: "The admin uses the dashboard to manage apps, plans, payments, subscribers, and invoices. Open PUBLIC_URL in a browser to use it."
 ---
-The admin uses the dashboard to manage apps, plans, payments, customers, and invoices. Open `PUBLIC_URL` in a browser to use it.
+The admin uses the dashboard to manage apps, plans, payments, subscribers, and invoices. Open `PUBLIC_URL` in a browser to use it.
 
 ## Pages
 
@@ -11,7 +11,7 @@ The admin uses the dashboard to manage apps, plans, payments, customers, and inv
 | **Overview** | The revenue, the number of payments and subscriptions, the revenue of each app, and the last payments. |
 | **Apps** | Your apps, their plans, their integration values, and their settings. |
 | **Payments** | All orders of all apps. |
-| **Customers** | All customers who paid, and their access period. |
+| **Subscribers** | The users of each app, their subscription, their payments, and the history of changes. |
 | **Invoices** | The business details on the invoice emails. |
 
 ## Procedure 1: Sign in
@@ -61,7 +61,7 @@ The dashboard shows a message under the form if a value is not correct.
 2. Change the values.
 3. Click the save icon, or press **Enter**.
 
-A new price applies only to new orders. Customers who paid keep their current access period.
+A new price applies only to new orders. Subscribers who paid keep their current access period.
 
 To stop the sale of a plan for a short time, click the pause icon. The plan disappears from the pricing page and from `GET /v1/plans`. To sell it again, click the play icon.
 
@@ -70,7 +70,7 @@ To stop the sale of a plan for a short time, click the pause icon. The plan disa
 1. Click the trash icon of the plan.
 2. Click **Archive plan**.
 
-Customers can no longer buy the plan. Customers who paid keep their access until the end of their period. The past payments stay in the reports. You cannot restore an archived plan.
+Subscribers can no longer buy the plan. Subscribers who paid keep their access until the end of their period. The past payments stay in the reports. You cannot restore an archived plan.
 
 ## Procedure 6: Get the integration values
 
@@ -81,7 +81,7 @@ The tab shows these items:
 
 | Item | Use |
 |---|---|
-| Hosted pricing page | The link that you give to customers. Refer to [Pricing page](../pricing-page/). |
+| Hosted pricing page | The link that you give to subscribers. Refer to [Pricing page](../pricing-page/). |
 | API key | Your application uses it to call the `/v1` API. |
 | Callback signing secret | Your application uses it to verify callbacks. |
 | Razorpay webhook URL | The URL for the Razorpay dashboard. It is the same for all apps. |
@@ -128,15 +128,51 @@ You can filter by app and by status:
 | Paid | Payments that succeeded. |
 | Failed | Payment attempts that failed. |
 | Refunded | Payments that Razorpay fully refunded. |
-| Pending | Orders that the customer did not pay. |
+| Pending | Orders that the subscriber did not pay. |
 
 The **Payment ID** column shows the Razorpay payment ID. Use it to find the payment in the Razorpay dashboard.
 
-## Customers page
+## Subscribers page
 
-The **Customers** page shows each customer who paid for an app. Each page shows 25 customers. You can filter by app.
+The **Subscribers** page shows each subscriber of each app. This includes subscribers who did not pay. Each page shows 25 subscribers.
 
-The **Status** column shows `Active`, `Expired`, or `Cancelled`. The **Access until** column shows the end of the access period.
+- To filter by app, select the app in the list.
+- To find a subscriber, type part of the email address, the name, or the user ID in the search field.
+
+The **Status** column shows `Active`, `Expired`, `Cancelled`, or `No plan`. The **Plan** column shows `granted` if a person gave the access without a payment.
+
+Click a row to open the subscriber. The panel shows the subscription, the payments, and the history.
+
+### Procedure 9: Give or extend access
+
+1. Open the subscriber.
+2. Click **Grant or extend access**.
+3. Select the plan. You can select a plan that is not for sale.
+4. Select the last day of access.
+5. Optional: type a note, for example the reason.
+6. Click **Grant access**.
+
+The service does not take a payment. The history shows your username and the note. The app gets the `subscription.granted` callback.
+
+### Procedure 10: Cancel a subscription
+
+1. Open the subscriber.
+2. Click **Cancel subscription**.
+3. Optional: type the reason.
+4. Click **Cancel subscription** in the dialog.
+
+The access stops immediately. The service does not refund money. To refund a payment, use the Razorpay dashboard. The app gets the `subscription.cancelled` callback.
+
+### Procedure 11: Edit a subscriber
+
+1. Open the subscriber.
+2. Click **Edit details**.
+3. Change the email address, the name, the phone, or the user ID.
+4. Click **Save**.
+
+:::caution
+Change the user ID only if the app uses a new ID for this person. The app finds the subscriber by this ID. With a wrong ID, the app cannot find the subscription.
+:::
 
 ## Overview page
 
@@ -146,6 +182,7 @@ The **Status** column shows `Active`, `Expired`, or `Cancelled`. The **Access un
 | Lifetime revenue | The sum of all paid orders. |
 | Paid payments | The number of paid orders. |
 | Active subscriptions | The number of subscriptions with access now. |
+| Subscribers | The number of subscribers in all apps. |
 | Revenue by app | The revenue and the number of payments of each app. |
 | Recent payments | The last 8 orders of all apps. |
 

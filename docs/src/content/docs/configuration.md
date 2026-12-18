@@ -52,7 +52,7 @@ MAIL_FROM="Your Business <billing@example.com>"
 
 ## Public URL
 
-`PUBLIC_URL` must be the address that customers and your applications use. Do not put a `/` at the end.
+`PUBLIC_URL` must be the address that subscribers and your applications use. Do not put a `/` at the end.
 
 The service uses `PUBLIC_URL` for these items:
 
@@ -69,7 +69,7 @@ The default `TRUST_PROXY` value trusts proxies on the same computer and on priva
 
 ## Email
 
-The service sends an invoice to the customer after each payment. To send invoices, do these steps:
+The service sends an invoice to the subscriber after each payment. To send invoices, do these steps:
 
 1. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM`.
 2. Restart the service.

@@ -1,5 +1,7 @@
 import type { EntityManager } from "typeorm";
-import type { BillingEvent, BillingOrder } from "../data-access/entities.js";
+import type { BillingEvent } from "../data-access/entities/billingEventEntity.js";
+import type { BillingOrder } from "../data-access/entities/billingOrderEntity.js";
+import type { CursorPage, CursorPageRequest } from "./pagination.js";
 import type { ProviderWebhookEvent } from "../providers/PaymentProvider.js";
 
 export type NewBillingOrder = Pick<
@@ -8,9 +10,9 @@ export type NewBillingOrder = Pick<
     | "appId"
     | "provider"
     | "providerOrderId"
-    | "customerId"
-    | "customerEmail"
-    | "customerName"
+    | "subscriberId"
+    | "subscriberEmail"
+    | "subscriberName"
     | "planId"
     | "accessDurationDays"
     | "amountMinor"
@@ -25,9 +27,9 @@ export interface LockedOrder {
 
 export interface BillingRepository {
     createOrder(newOrder: NewBillingOrder): Promise<BillingOrder>;
-    findCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder | null>;
-    listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]>;
-    findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]>;
+    findSubscriberOrder(orderId: string, subscriberId: string): Promise<BillingOrder | null>;
+    listSubscriberOrders(subscriberId: string, page: CursorPageRequest): Promise<CursorPage<BillingOrder>>;
+    findPaidSubscriberOrders(subscriberId: string): Promise<BillingOrder[]>;
     findPaidOrdersByEmail(email: string): Promise<BillingOrder[]>;
     recordEvent(provider: string, event: ProviderWebhookEvent): Promise<BillingEvent>;
     markEventProcessed(eventId: string, failureReason: string | null): Promise<void>;

@@ -33,6 +33,7 @@ export default defineConfig({
     site: process.env.SITE_URL || "https://prajwalhaniya.github.io",
     base: basePath,
     vite: { plugins: [redirectPagesToTrailingSlash] },
+    redirects: { "/api-reference": "/billing-engine/api/" },
     integrations: [
         starlight({
             title: "Billing Engine",
@@ -40,6 +41,7 @@ export default defineConfig({
             social: [{ icon: "github", label: "GitHub", href: `https://github.com/${repository}` }],
             editLink: { baseUrl: `https://github.com/${repository}/edit/${branch}/docs/` },
             lastUpdated: true,
+            customCss: ["./src/styles/api-method-badges.css"],
             sidebar: [
                 {
                     label: "Start",
@@ -51,7 +53,19 @@ export default defineConfig({
                 },
                 {
                     label: "Integrate",
-                    items: ["integrate-your-application", "api-reference"],
+                    items: ["integrate-your-application"],
+                },
+                {
+                    label: "API reference",
+                    items: [
+                        "api",
+                        { label: "Subscribers", items: [{ autogenerate: { directory: "api/subscribers" } }] },
+                        { label: "Subscriptions", items: [{ autogenerate: { directory: "api/subscriptions" } }] },
+                        { label: "Plans and payments", items: [{ autogenerate: { directory: "api/payments" } }] },
+                        "api/callbacks",
+                        "api/errors",
+                        { label: "Other endpoints", collapsed: true, items: [{ autogenerate: { directory: "api/other" } }] },
+                    ],
                 },
                 {
                     label: "Reference",

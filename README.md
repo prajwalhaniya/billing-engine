@@ -2,22 +2,22 @@
 
 **One billing backend for all of your software.**
 
-billing-engine is an open-source subscription and payment service. You operate it on your own server as a separate service. Your applications connect to it through an HTTP API. You see all payments and customers of all applications in one dashboard.
+billing-engine is an open-source subscription and payment service. You operate it on your own server as a separate service. Your applications connect to it through an HTTP API. You see all payments and subscribers of all applications in one dashboard.
 
 ## Why billing-engine
 
-When you make more than one product, you must add payments to each product again. Each product needs a checkout, a webhook handler, invoices, and a list of paid customers. billing-engine does this work one time. Your applications only call its API.
+When you make more than one product, you must add payments to each product again. Each product needs a checkout, a webhook handler, invoices, and a list of paid subscribers. billing-engine does this work one time. Your applications only call its API.
 
 ## Features
 
 | Feature | Description |
 |---|---|
-| One dashboard for all products | See the revenue, the payments, and the customers of all of your applications in one place. |
+| One dashboard for all products | See the revenue, the payments, and the subscribers of all of your applications in one place. |
 | Integration from any language | Share a hosted pricing page. Or use the HTTP API from any programming language. |
 | Your money and your data | Payments go directly to your own Razorpay account. All other data stays in your own PostgreSQL database. |
 | Pricing pages | Each application gets a hosted pricing page. Each plan shows its price and a checklist of its features. |
 | Reliable events | billing-engine verifies each payment webhook and ignores duplicate events. It sends signed events to your applications and tries again if a delivery fails. |
-| Automatic invoices | Each customer gets an invoice by email, with your business details and GST number. |
+| Automatic invoices | Each subscriber gets an invoice by email, with your business details and GST number. |
 | Simple operation | billing-engine is one Node.js process and one PostgreSQL database. It needs no other services. |
 
 ## Architecture
@@ -40,10 +40,10 @@ When you make more than one product, you must add payments to each product again
 
 1. You start billing-engine on your server and connect your Razorpay account one time.
 2. In the dashboard, you add each of your applications as an app. Each app gets its own plans, API key, callback URL, and pricing page.
-3. A customer pays on the pricing page, or in your application through the API.
+3. A subscriber pays on the pricing page, or in your application through the API.
 4. Razorpay sends the payment event to billing-engine.
-5. billing-engine gives access to the customer, sends the invoice, and sends a signed event to your application.
-6. Your application asks billing-engine if a customer has access.
+5. billing-engine gives access to the subscriber, sends the invoice, and sends a signed event to your application.
+6. Your application asks billing-engine if a subscriber has access.
 
 ## Requirements
 
@@ -135,7 +135,7 @@ One Razorpay webhook serves all of your applications.
 ## Connect your application
 
 1. In the dashboard, click **Apps** > **New app**.
-2. Add one or more plans. For each plan, type the features that the customer gets.
+2. Add one or more plans. For each plan, type the features that the subscriber gets.
 3. In the **Integrate** tab, click **Create API key**. Keep the key in the secrets of your application server.
 4. Optional: in the **Settings** tab, set the callback URL of your application.
 5. Sell with the hosted pricing page, or with the API.
@@ -152,14 +152,19 @@ All requests need the header `Authorization: Bearer <app API key>`. An API key c
 | Method | Path | Function |
 |---|---|---|
 | `GET` | `/v1/plans` | Lists the plans that the app sells now, with their prices and features. |
-| `POST` | `/v1/checkout` | Starts a payment. Body: `{ planId, customer: { email, name?, phone?, externalId? } }`. Returns the parameters for the Razorpay widget. |
+| `POST` | `/v1/checkout` | Starts a payment. Body: `{ planId, subscriber: { email, name?, phone?, externalId? } }`. Returns the parameters for the Razorpay widget. |
 | `GET` | `/v1/orders/<orderId>` | Returns the status of one order: `created`, `paid`, `failed`, or `refunded`. |
-| `GET` | `/v1/subscription?externalId=<user id>` | Returns the subscription of one customer. You can also use `?email=<address>`. |
+| `PUT` | `/v1/subscribers/<user id>` | Creates or changes a subscriber. Body: `{ email, name?, phone? }`. Call it when a user signs up. |
+| `GET` | `/v1/subscribers` | Lists all subscribers with their subscription, 25 per page by default (`limit` up to 100). Send `nextCursor` as `cursor` for the next page. Filter with `?email=` or `?phone=`. |
+| `GET` | `/v1/subscribers/<user id>/subscription` | The access check. Returns `status` (`active`, `expired`, `cancelled`, or `none`), the plan, its features, and the end date. |
+| `POST` | `/v1/subscribers/<user id>/subscription` | Gives access without a payment. Body: `{ planId, endsAt, note? }`. |
+| `POST` | `/v1/subscribers/<user id>/subscription/cancel` | Stops the access now. Does not refund money. |
+| `GET` | `/v1/subscription?email=<address>` | The access check by email address. You can also send `?externalId=<user id>`. Returns `null` if the subscriber has no subscription. |
 
 Example access check:
 
 ```bash
-curl "<PUBLIC_URL>/v1/subscription?externalId=user_42" \
+curl "<PUBLIC_URL>/v1/subscribers/user_42/subscription" \
     -H "Authorization: Bearer $BILLING_API_KEY"
 ```
 
@@ -169,8 +174,11 @@ curl "<PUBLIC_URL>/v1/subscription?externalId=user_42" \
         "status": "active",
         "planId": "46344643-1d76-4c1f-af72-4bd95bd07cd8",
         "planName": "Pro",
+        "features": ["Unlimited links", "Custom domain"],
         "currentPeriodStart": "2026-12-17T10:30:00.000Z",
-        "currentPeriodEnd": "2027-01-17T10:30:00.000Z"
+        "currentPeriodEnd": "2027-01-17T10:30:00.000Z",
+        "source": "payment",
+        "cancelledAt": null
     }
 }
 ```
@@ -183,7 +191,7 @@ If an app has a callback URL, the service sends these events to it:
 
 | Event | Time |
 |---|---|
-| `subscription.activated` | A payment succeeded. The customer has access now. |
+| `subscription.activated` | A payment succeeded. The subscriber has access now. |
 | `payment.failed` | A payment attempt failed. |
 | `payment.refunded` | Razorpay processed a refund. |
 
@@ -193,10 +201,10 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 
 | Path | User | Function |
 |---|---|---|
-| `/` | Admin | The dashboard: apps, plans, payments, customers, and invoice settings. |
+| `/` | Admin | The dashboard: apps, plans, payments, subscribers, and invoice settings. |
 | `/dashboard/api` | Dashboard | The API of the dashboard. A session cookie gives access. |
 | `/v1` | Your application servers | The public API. An app API key gives access. |
-| `/pay/<app id>` | Customers | The hosted pricing page of an app. |
+| `/pay/<app id>` | Subscribers | The hosted pricing page of an app. |
 | `/webhooks/razorpay` | Razorpay | Payment events. |
 | `/health` | Monitors | Returns `{ "status": "ok" }`. |
 
@@ -214,15 +222,15 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 ## Current limits
 
 - The service does not process payments itself. Razorpay processes the payments.
-- Renewal is manual. The customer pays again for each new period. Automatic renewal is not available yet.
+- Renewal is manual. The subscriber pays again for each new period. Automatic renewal is not available yet.
 - Razorpay is the only payment provider now. Other providers can connect through the provider adapter interface. Refer to [Add a payment provider](https://prajwalhaniya.github.io/billing-engine/add-payment-provider/).
 
 ## Source structure
 
 | Location | Content |
 |---|---|
-| `src/hub/` | The service: configuration, HTTP routers, apps, plans, customers, subscriptions, invoices, reports, and the job worker. |
-| `src/hub/main.ts` | The start point of the service. |
+| `src/core/` | The service: configuration, HTTP routers, apps, plans, subscribers, subscriptions, invoices, reports, and the job worker. |
+| `src/core/main.ts` | The start point of the service. |
 | `src/domain/` | The payment rules. This part does not know the payment provider. |
 | `src/providers/` | The payment provider adapters. Only `src/providers/razorpay/` knows Razorpay. |
 | `src/data-access/` | The TypeORM entities, the repository, and the SQL schema for orders and events. |
@@ -266,10 +274,10 @@ Each event has an `x-billing-signature` header. Verify it with the signing secre
 | [Installation](https://prajwalhaniya.github.io/billing-engine/installation/) | Install, start, update, and stop the service. |
 | [Configuration](https://prajwalhaniya.github.io/billing-engine/configuration/) | All environment variables, HTTPS, and email. |
 | [Razorpay](https://prajwalhaniya.github.io/billing-engine/razorpay/) | Connect Razorpay, and how the service processes payment events. |
-| [Dashboard](https://prajwalhaniya.github.io/billing-engine/dashboard/) | Use the dashboard: apps, plans, payments, customers, and invoices. |
+| [Dashboard](https://prajwalhaniya.github.io/billing-engine/dashboard/) | Use the dashboard: apps, plans, payments, subscribers, and invoices. |
 | [Pricing page](https://prajwalhaniya.github.io/billing-engine/pricing-page/) | The hosted pricing page of each app. |
 | [Integrate your application](https://prajwalhaniya.github.io/billing-engine/integrate-your-application/) | Connect your application: checkout, access checks, and callback events. |
-| [API reference](https://prajwalhaniya.github.io/billing-engine/api-reference/) | All endpoints, fields, events, and errors. |
+| [API reference](https://prajwalhaniya.github.io/billing-engine/api/) | One page for each request, with examples, fields, and errors. Also the callback events and the error codes. |
 | [Billing rules](https://prajwalhaniya.github.io/billing-engine/billing-rules/) | Order status, access periods, refunds, invoices, and jobs. |
 | [Security](https://prajwalhaniya.github.io/billing-engine/security/) | Secrets, keys, signatures, and the rotation of secrets. |
 | [Operations](https://prajwalhaniya.github.io/billing-engine/operations/) | Logs, backups, failed jobs, and troubleshooting. |
