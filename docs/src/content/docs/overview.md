@@ -21,6 +21,64 @@ Your applications do one task. They ask the service if a subscriber has access, 
 
 The money goes directly to your own Razorpay account. The service does not hold money.
 
+## What you can do today
+
+This section tells you, in simple words, what billing-engine can do for you now.
+
+### Sell your products
+
+- Add all of your products in one place. Each product is an "app".
+- Make plans for each app. A plan has a name, a price, and a list of features. It is monthly or yearly.
+- Share a ready-made pricing page for each app. You only share a link. You do not write code.
+- Or put a "Buy" button inside your own app.
+- Take payments with Razorpay. The money goes straight to your Razorpay account.
+- Stop selling a plan for some time, and sell it again later.
+
+### Know who has access
+
+- Keep a list of the users of each app. These users are "subscribers".
+- Let your app ask one question: "Does this user have access now?" The answer also tells the plan, its features, and the end date.
+- Find a user by your own user ID, by email address, or by phone number.
+- Get all users of an app, page by page, also when there are thousands.
+- When a user pays early for the same plan, the new days are added to the end. The user does not lose days.
+- When you refund the full payment, the access stops by itself.
+
+### Manage users by hand
+
+- Give free access until a date that you choose. For example, a trial or a partner account.
+- Give more days to a user.
+- Stop the access of a user.
+- Change the email address, the name, or the phone number of a user.
+- See the history of each user: what changed, when, who did it, and why.
+
+You can do these tasks in the dashboard. Your app can also do them through the API.
+
+### Keep everyone informed
+
+- Each user gets an invoice by email after each payment. The invoice shows your business details and your tax number.
+- Your app gets a message when a user pays, gets free access, loses access, has a failed payment, or gets a refund.
+
+### See how your business is doing
+
+- See the money that you got in the last 30 days and in total.
+- See the money that each app made.
+- See the number of users that have access now.
+- See all payments of all apps. Filter them by app or by status.
+- See all users of all apps. Search them by email address, name, or user ID.
+
+### Not available yet
+
+| Not available | What to do now |
+|---|---|
+| Automatic renewal. The service does not charge a user again at the end of a period. | The user pays again for each new period. |
+| Coupons and discounts. | Make a cheaper plan, or give free access by hand. |
+| A credit when a user changes to a different plan. | Give extra days by hand if necessary. |
+| Refunds from the dashboard. | Make refunds in the Razorpay dashboard. The access stops by itself. |
+| Payment providers other than Razorpay. | A developer can add one. Refer to [Add a payment provider](../add-payment-provider/). |
+| Plans for other periods, for example one week. | Use monthly or yearly plans. Give a different end date by hand. |
+| More than one admin account. | Share the admin account carefully, or use one person as the admin. |
+| Download of payments or users as a file. | Get all users with the API. Get payment reports in the Razorpay dashboard. |
+
 ## Terms
 
 These documents use these terms. Each term has only one meaning.
@@ -107,6 +165,7 @@ The Razorpay event is the source of truth. The browser result of the Razorpay wi
 |---|---|
 | `active` | The subscriber has access now. |
 | `expired` | The access period ended. |
-| `cancelled` | The payment was fully refunded. |
+| `cancelled` | A full refund, the admin, or your application stopped the access. |
+| `none` | The subscriber has no subscription. |
 
 Refer to [Billing rules](../billing-rules/) for all rules.
