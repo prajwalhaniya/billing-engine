@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { formatMoney, parseMajorAmount, toMajorUnits } from "@/lib/money";
 import type { BillingInterval, Plan } from "@/lib/types";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/services";
+import { apiDelete, apiGet, apiPatch, apiPost, ignoreReportedError } from "@/services";
 
 interface PlanForm {
     name: string;
@@ -173,7 +173,7 @@ export function PlansTab({ appId }: { appId: string }) {
                                             ))}
                                         </ul>
                                     ) : (
-                                        <p className="mt-2 text-xs text-muted-foreground">No features listed. Edit the plan to show customers what they get.</p>
+                                        <p className="mt-2 text-xs text-muted-foreground">No features listed. Edit the plan to show subscribers what they get.</p>
                                     )}
                                 </div>
                                 <div className="flex gap-1">
@@ -198,7 +198,7 @@ export function PlansTab({ appId }: { appId: string }) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Archive {planToArchive?.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Customers can no longer buy this plan. Existing subscribers keep their access, and past payments stay in your reports.
+                            Subscribers can no longer buy this plan. Existing subscribers keep their access, and past payments stay in your reports.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -235,7 +235,7 @@ function FeaturesField({ form, onChange }: { form: PlanForm; onChange: (form: Pl
     return (
         <label className="block space-y-1">
             <span className="text-sm font-medium">What's included</span>
-            <span className="block text-xs text-muted-foreground">One feature per line. Customers see these as a checklist on the pricing page.</span>
+            <span className="block text-xs text-muted-foreground">One feature per line. Subscribers see these as a checklist on the pricing page.</span>
             <Textarea
                 rows={4}
                 placeholder={"Unlimited books\nCustom domain\nPriority support"}
@@ -274,8 +274,4 @@ function buildPlanBody(form: PlanForm): PlanBodyResult {
         return { error: `Keep each feature under ${MAX_FEATURE_LENGTH} characters: "${tooLongFeature.slice(0, 40)}…"` };
     }
     return { body: { name, amountMinor, currency, billingInterval: form.billingInterval, features } };
-}
-
-function ignoreReportedError() {
-    // apiPost/apiPatch/apiDelete already showed the failure in a toast.
 }

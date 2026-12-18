@@ -4,10 +4,10 @@ import { Home } from "lucide-react";
 import Layout from "@/app/dashboard";
 import { LoginPage } from "@/app/login";
 import AppsManager from "@/app/plugins/apps";
-import CustomersPage from "@/app/plugins/customers";
 import InvoiceBuilder from "@/app/plugins/invoices";
 import Overview from "@/app/plugins/overview";
 import PaymentsPage from "@/app/plugins/payments";
+import SubscribersPage from "@/app/plugins/subscribers";
 import Loader from "@/components/loader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,7 +66,8 @@ const router = createBrowserRouter([
                     { path: "overview", element: <Overview /> },
                     { path: "apps", element: <AppsManager /> },
                     { path: "payments", element: <PaymentsPage /> },
-                    { path: "customers", element: <CustomersPage /> },
+                    { path: "subscribers", element: <SubscribersPage /> },
+                    { path: "subscribers", element: <Navigate to="/subscribers" replace /> },
                     { path: "invoice", element: <InvoiceBuilder /> },
                     { path: "*", element: <Navigate to="/overview" replace /> },
                 ],

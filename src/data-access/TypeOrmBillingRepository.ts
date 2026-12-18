@@ -1,8 +1,10 @@
 import type { DataSource } from "typeorm";
 import type { BillingRepository, LockedOrder, NewBillingOrder } from "../domain/BillingRepository.js";
 import { BillingError } from "../domain/errors.js";
+import { buildCursorPage, type CursorPage, type CursorPageRequest } from "../domain/pagination.js";
 import type { ProviderWebhookEvent } from "../providers/PaymentProvider.js";
-import { BillingEvent, BillingOrder } from "./entities.js";
+import { BillingEvent } from "./entities/billingEventEntity.js";
+import { BillingOrder } from "./entities/billingOrderEntity.js";
 
 export class TypeOrmBillingRepository implements BillingRepository {
     constructor(private readonly dataSource: DataSource) {}
@@ -12,28 +14,39 @@ export class TypeOrmBillingRepository implements BillingRepository {
         return await orders.save(orders.create({ ...newOrder, status: "created" }));
     }
 
-    async findCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder | null> {
-        return await this.dataSource.getRepository(BillingOrder).findOneBy({ id: orderId, customerId });
+    async findSubscriberOrder(orderId: string, subscriberId: string): Promise<BillingOrder | null> {
+        return await this.dataSource.getRepository(BillingOrder).findOneBy({ id: orderId, subscriberId });
     }
 
-    async listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]> {
-        return await this.dataSource.getRepository(BillingOrder).find({
-            where: { customerId },
-            order: { createdAt: "DESC" },
-            take: limit,
-        });
+    async listSubscriberOrders(subscriberId: string, { limit, after }: CursorPageRequest): Promise<CursorPage<BillingOrder>> {
+        const query = this.dataSource
+            .getRepository(BillingOrder)
+            .createQueryBuilder("o")
+            .addSelect("o.created_at::text", "position_created_at")
+            .where("o.subscriber_id = :subscriberId", { subscriberId })
+            .orderBy("o.created_at", "DESC")
+            .addOrderBy("o.id", "DESC")
+            .limit(limit + 1);
+        if (after) {
+            query.andWhere("(o.created_at, o.id) < (CAST(:createdAt AS timestamptz), CAST(:id AS uuid))", after);
+        }
+
+        const { entities, raw } = await query.getRawAndEntities<{ position_created_at: string }>();
+        const ordersWithPosition = entities.map((order, index) => ({ order, createdAt: raw[index].position_created_at }));
+        const page = buildCursorPage(ordersWithPosition, limit, ({ order, createdAt }) => ({ createdAt, id: order.id }));
+        return { items: page.items.map(({ order }) => order), nextCursor: page.nextCursor };
     }
 
-    async findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]> {
+    async findPaidSubscriberOrders(subscriberId: string): Promise<BillingOrder[]> {
         return await this.dataSource.getRepository(BillingOrder).find({
-            where: { customerId, status: "paid" },
+            where: { subscriberId, status: "paid" },
             order: { paidAt: "ASC" },
         });
     }
 
     async findPaidOrdersByEmail(email: string): Promise<BillingOrder[]> {
         return await this.dataSource.getRepository(BillingOrder).find({
-            where: { customerEmail: email, status: "paid" },
+            where: { subscriberEmail: email, status: "paid" },
             order: { paidAt: "ASC" },
         });
     }

@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
-import type { BillingOrder } from "../data-access/entities.js";
+import type { BillingOrder } from "../data-access/entities/billingOrderEntity.js";
 import type { PaymentProvider, ProviderWebhookEvent } from "../providers/PaymentProvider.js";
 import type { BillingRepository, LockedOrder } from "./BillingRepository.js";
-import { computeCustomerSubscription } from "./customerSubscription.js";
+import { computeSubscriberSubscription } from "./subscriberSubscription.js";
+import type { CursorPage, CursorPageRequest } from "./pagination.js";
 import { BillingError, isBillingError, type BillingErrorCode } from "./errors.js";
 import type {
     BillingHooks,
     BillingLogger,
     CheckoutRequest,
     CheckoutSession,
-    CustomerSubscription,
-    CustomerSubscriptionMatch,
+    SubscriberSubscription,
+    SubscriberSubscriptionMatch,
     OrderStatus,
     Plan,
     PlanCatalog,
@@ -55,7 +56,7 @@ export class BillingService {
         return await this.dependencies.plans.listPlans();
     }
 
-    async createCheckout({ customer, planId, providerName }: CheckoutRequest): Promise<CheckoutSession> {
+    async createCheckout({ subscriber, planId, providerName }: CheckoutRequest): Promise<CheckoutSession> {
         const plan = await this.findPlan(planId);
         const provider = providerName ? this.findProvider(providerName) : this.defaultProvider;
         const orderId = randomUUID();
@@ -64,8 +65,8 @@ export class BillingService {
             amountMinor: plan.amountMinor,
             currency: plan.currency,
             receipt: orderId,
-            notes: { billingOrderId: orderId, planId, customerId: customer.id, ...(plan.appId ? { appId: plan.appId } : {}) },
-            customer,
+            notes: { billingOrderId: orderId, planId, subscriberId: subscriber.id, ...(plan.appId ? { appId: plan.appId } : {}) },
+            subscriber,
         });
 
         await this.dependencies.repository.createOrder({
@@ -73,9 +74,9 @@ export class BillingService {
             appId: plan.appId ?? null,
             provider: provider.name,
             providerOrderId: providerOrder.providerOrderId,
-            customerId: customer.id,
-            customerEmail: customer.email,
-            customerName: customer.name ?? null,
+            subscriberId: subscriber.id,
+            subscriberEmail: subscriber.email,
+            subscriberName: subscriber.name ?? null,
             planId,
             accessDurationDays: plan.durationDays ?? null,
             amountMinor: plan.amountMinor,
@@ -93,30 +94,30 @@ export class BillingService {
         };
     }
 
-    async getCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder> {
-        const order = await this.dependencies.repository.findCustomerOrder(orderId, customerId);
+    async getSubscriberOrder(orderId: string, subscriberId: string): Promise<BillingOrder> {
+        const order = await this.dependencies.repository.findSubscriberOrder(orderId, subscriberId);
         if (!order) {
             throw new BillingError("order_not_found", `Order ${orderId} not found`);
         }
         return order;
     }
 
-    async listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]> {
-        return await this.dependencies.repository.listCustomerOrders(customerId, limit);
+    async listSubscriberOrders(subscriberId: string, page: CursorPageRequest): Promise<CursorPage<BillingOrder>> {
+        return await this.dependencies.repository.listSubscriberOrders(subscriberId, page);
     }
 
-    async getCustomerSubscription(customerId: string, now = new Date()): Promise<CustomerSubscription> {
-        const paidOrders = await this.dependencies.repository.findPaidCustomerOrders(customerId);
-        return computeCustomerSubscription(paidOrders, now);
+    async getSubscriberSubscription(subscriberId: string, now = new Date()): Promise<SubscriberSubscription> {
+        const paidOrders = await this.dependencies.repository.findPaidSubscriberOrders(subscriberId);
+        return computeSubscriberSubscription(paidOrders, now);
     }
 
-    async getSubscriptionsByEmail(email: string, now = new Date()): Promise<CustomerSubscriptionMatch[]> {
+    async getSubscriptionsByEmail(email: string, now = new Date()): Promise<SubscriberSubscriptionMatch[]> {
         const paidOrders = await this.dependencies.repository.findPaidOrdersByEmail(normalizeEmail(email));
-        const paidOrdersByCustomer = groupByCustomerId(paidOrders);
+        const paidOrdersBySubscriber = groupBySubscriberId(paidOrders);
 
-        return [...paidOrdersByCustomer].map(([customerId, customerOrders]) => ({
-            customerId,
-            subscription: computeCustomerSubscription(customerOrders, now),
+        return [...paidOrdersBySubscriber].map(([subscriberId, subscriberOrders]) => ({
+            subscriberId,
+            subscription: computeSubscriberSubscription(subscriberOrders, now),
         }));
     }
 
@@ -266,14 +267,14 @@ function normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
 }
 
-function groupByCustomerId(orders: BillingOrder[]): Map<string, BillingOrder[]> {
-    const ordersByCustomer = new Map<string, BillingOrder[]>();
+function groupBySubscriberId(orders: BillingOrder[]): Map<string, BillingOrder[]> {
+    const ordersBySubscriber = new Map<string, BillingOrder[]>();
     for (const order of orders) {
-        const customerOrders = ordersByCustomer.get(order.customerId) ?? [];
-        customerOrders.push(order);
-        ordersByCustomer.set(order.customerId, customerOrders);
+        const subscriberOrders = ordersBySubscriber.get(order.subscriberId) ?? [];
+        subscriberOrders.push(order);
+        ordersBySubscriber.set(order.subscriberId, subscriberOrders);
     }
-    return ordersByCustomer;
+    return ordersBySubscriber;
 }
 
 function requireEventFields(event: ProviderWebhookEvent) {

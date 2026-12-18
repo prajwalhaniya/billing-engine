@@ -17,7 +17,7 @@ Make sure that you have these items:
 | The callback signing secret | The **Integrate** tab. The secret starts with `whsec_`. |
 
 :::caution
-Keep the API key and the signing secret only on your server. Do not put them in browser code or in a mobile app. Other persons can read them there and use them to read your customer data.
+Keep the API key and the signing secret only on your server. Do not put them in browser code or in a mobile app. Other persons can read them there and use them to read your subscriber data.
 :::
 
 ## Integration methods
@@ -28,17 +28,42 @@ Select one method to sell. Then add access checks. Callbacks are optional, but r
 |---|---|---|
 | A. Hosted pricing page | Add one link. | You want the fastest integration. |
 | B. Checkout from your interface | Call one API. Open the Razorpay widget. | You want the payment inside your own page. |
-| C. Access check | Call one API. | Always. Your application must know who paid. |
+| C. Access check | Call one API. | Always. Your application must know who has access. |
 | D. Callback events | Get signed events. | You want to know about payments immediately. |
 
 ## Identify your users
 
-The service identifies a customer by the email address in each app. You can also give an `externalId`. The `externalId` is the user ID in your application.
+The service keeps a list of subscribers for each app. A subscriber is one user of your application. The service identifies a subscriber by the `externalId`. The `externalId` is the user ID in your application.
 
-- Method B can send the `externalId`. Then you can find the customer by your own user ID.
-- Method A cannot send the `externalId`. The customer types the email address on the pricing page. Then you must find the customer by email address.
+The service has two parts:
 
-The service changes each email address to lowercase before it stores or finds it.
+| Part | Function |
+|---|---|
+| Payments | Orders, checkouts, Razorpay events, and refunds. |
+| Subscriptions | Subscribers, their plans, and their access periods. A payment is one way to start or extend access. An admin or your application can also give access without a payment. |
+
+Your application asks the subscriptions part if a user has access. It does not need to know about payments.
+
+### Procedure: Register a user
+
+Register each user when the user signs up. Then the dashboard shows the user before the first payment.
+
+1. Send this request from your server:
+
+    ```bash
+    curl -X PUT "<SERVICE_URL>/v1/subscribers/user_42" \
+        -H "Authorization: Bearer $BILLING_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d '{ "email": "asha@example.com", "name": "Asha Rao" }'
+    ```
+
+2. Send the same request again when the user changes the email address or the name.
+
+You can send the request more than one time. It does not make a second subscriber.
+
+If a user paid on the hosted pricing page before you registered the user, the service finds the subscriber by the email address. It then adds your `externalId` to that subscriber.
+
+If you do not have the user ID, you can find a subscriber by email address or by phone number. Refer to [List subscribers](../api/subscribers/list-subscribers/). The same request can also list all subscribers of the app, page by page.
 
 ## Method A: Use the hosted pricing page
 
@@ -51,9 +76,9 @@ The service changes each email address to lowercase before it stores or finds it
 
 3. Add the URL to your application, for example on an **Upgrade** button.
 4. Tell your users to type the same email address that they use in your application.
-5. Do the access check with the email address. Refer to [Method C](#method-c-find-if-a-user-has-access).
+5. Register the user with the same email address. Then do the access check with your user ID. Refer to [Method C](#method-c-find-if-a-user-has-access).
 
-The pricing page does not send the customer back to your application. It shows a confirmation message after the payment. Use callbacks (Method D) or the access check to update your application.
+The pricing page does not send the subscriber back to your application. It shows a confirmation message after the payment. Use callbacks (Method D) or the access check to update your application.
 
 ## Method B: Start a checkout from your interface
 
@@ -101,7 +126,7 @@ The response contains only the plans that are for sale now.
         -H "Content-Type: application/json" \
         -d '{
             "planId": "46344643-1d76-4c1f-af72-4bd95bd07cd8",
-            "customer": {
+            "subscriber": {
                 "email": "asha@example.com",
                 "name": "Asha Rao",
                 "phone": "+91 98765 43210",
@@ -136,10 +161,10 @@ The request body has these fields:
 | Field | Necessary | Rule |
 |---|---|---|
 | `planId` | Yes | The `id` of a plan from Procedure B1. |
-| `customer.email` | Yes | A valid email address. |
-| `customer.name` | No | Maximum 200 characters. |
-| `customer.phone` | No | 7 to 20 characters: digits, spaces, dashes, and an optional `+` at the start. |
-| `customer.externalId` | No | Your user ID. Maximum 200 characters. |
+| `subscriber.email` | Yes | A valid email address. |
+| `subscriber.name` | No | Maximum 200 characters. |
+| `subscriber.phone` | No | 7 to 20 characters: digits, spaces, dashes, and an optional `+` at the start. |
+| `subscriber.externalId` | No | Your user ID. Maximum 200 characters. |
 
 The client cannot set the price. The service always uses the price of the plan.
 
@@ -155,7 +180,7 @@ export async function startCheckout(user, planId) {
         headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
             planId,
-            customer: { email: user.email, name: user.name, externalId: String(user.id) },
+            subscriber: { email: user.email, name: user.name, externalId: String(user.id) },
         }),
     });
     const body = await response.json();
@@ -187,10 +212,10 @@ export async function startCheckout(user, planId) {
     widget.open();
     ```
 
-3. After the customer pays, ask your server for the order status. Refer to Procedure B4.
+3. After the subscriber pays, ask your server for the order status. Refer to Procedure B4.
 
 :::caution
-Do not give access in the Razorpay `handler` function. The handler runs in the browser, and a customer can change it. Give access only after the service confirms the payment.
+Do not give access in the Razorpay `handler` function. The handler runs in the browser, and a subscriber can change it. Give access only after the service confirms the payment.
 :::
 
 ### Procedure B4: Get the order status
@@ -222,20 +247,17 @@ Do not give access in the Razorpay `handler` function. The handler runs in the b
 |---|---|
 | `created` | The service did not get the payment confirmation yet. |
 | `paid` | Razorpay confirmed the full payment. |
-| `failed` | The last payment attempt failed. The customer can try again. |
-| `refunded` | Razorpay returned the full amount to the customer. |
+| `failed` | The last payment attempt failed. The subscriber can try again. |
+| `refunded` | Razorpay returned the full amount to the subscriber. |
 
 An API key can read only the orders of its own app. For an order of a different app, the response status is `404`.
 
 ## Method C: Find if a user has access
 
-1. Send one of these requests from your server:
+1. Send this request from your server:
 
     ```bash
-    curl "<SERVICE_URL>/v1/subscription?externalId=user_42" \
-        -H "Authorization: Bearer $BILLING_API_KEY"
-
-    curl "<SERVICE_URL>/v1/subscription?email=asha@example.com" \
+    curl "<SERVICE_URL>/v1/subscribers/user_42/subscription" \
         -H "Authorization: Bearer $BILLING_API_KEY"
     ```
 
@@ -247,8 +269,11 @@ An API key can read only the orders of its own app. For an order of a different 
             "status": "active",
             "planId": "46344643-1d76-4c1f-af72-4bd95bd07cd8",
             "planName": "Pro",
+            "features": ["Unlimited links", "Custom domain"],
             "currentPeriodStart": "2026-12-17T10:30:00.000Z",
-            "currentPeriodEnd": "2027-01-17T10:30:00.000Z"
+            "currentPeriodEnd": "2027-01-17T10:30:00.000Z",
+            "source": "payment",
+            "cancelledAt": null
         }
     }
     ```
@@ -257,35 +282,67 @@ An API key can read only the orders of its own app. For an order of a different 
 
 | Value | Meaning |
 |---|---|
-| `active` | The customer has access now. |
-| `expired` | The access period ended. The customer must pay again. |
-| `cancelled` | The payment was fully refunded. |
-| `subscription` is `null` | The customer never paid for this app. |
+| `active` | The user has access now. |
+| `expired` | The access period ended. The user must pay again. |
+| `cancelled` | A full refund, an admin, or your application stopped the access. |
+| `none` | The user has no subscription, or is not registered. |
 
-Use `planId` or `planName` to select the features that the user gets in your application.
+Use `planId` or `features` to select the features that the user gets in your application.
 
 Node.js example:
 
 ```js
 export async function hasActiveSubscription(userId) {
-    const url = `${SERVICE_URL}/v1/subscription?externalId=${encodeURIComponent(userId)}`;
+    const url = `${SERVICE_URL}/v1/subscribers/${encodeURIComponent(userId)}/subscription`;
     const response = await fetch(url, { headers: { Authorization: `Bearer ${API_KEY}` } });
     const { subscription } = await response.json();
-    return subscription?.status === "active";
+    return subscription.status === "active";
 }
 ```
 
+If you have only the email address of the subscriber, for example a subscriber of the hosted pricing page, use `GET /v1/subscription?email=…`. Refer to [Check a subscription by email](../api/subscriptions/check-subscription-by-email/).
+
 Do the check when the user signs in, or when the user opens a paid feature. You can keep the result for a short time, for example 60 seconds. Do not keep it after `currentPeriodEnd`.
+
+## Give or stop access without a payment
+
+Your server can give access for a trial, for a partner, or for a support case. Register the user first.
+
+1. To give access until a date, send this request:
+
+    ```bash
+    curl -X POST "<SERVICE_URL>/v1/subscribers/user_42/subscription" \
+        -H "Authorization: Bearer $BILLING_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d '{ "planId": "46344643-1d76-4c1f-af72-4bd95bd07cd8", "endsAt": "2027-01-01T00:00:00Z", "note": "14 day trial" }'
+    ```
+
+2. To stop the access now, send this request:
+
+    ```bash
+    curl -X POST "<SERVICE_URL>/v1/subscribers/user_42/subscription/cancel" \
+        -H "Authorization: Bearer $BILLING_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d '{ "note": "Account closed" }'
+    ```
+
+A cancellation does not refund money. To refund a payment, use the Razorpay dashboard.
+
+If the user pays for the same plan while the given access is active, the service adds the paid period to the end of the given period.
+
+The admin can do the same changes on the **Subscribers** page of the dashboard.
 
 ## Method D: Get callback events
 
-The service sends an event to the callback URL of the app when a payment changes. Set the callback URL in the **Settings** tab of the app.
+The service sends an event to the callback URL of the app when a payment or a subscription changes. Set the callback URL in the **Settings** tab of the app.
 
 ### Event types
 
 | Event | Time |
 |---|---|
-| `subscription.activated` | A payment succeeded. The customer has access now. |
+| `subscription.activated` | A payment succeeded. The subscriber has access now. |
+| `subscription.granted` | An admin or your application gave access without a payment. |
+| `subscription.cancelled` | A full refund, an admin, or your application stopped the access. |
 | `payment.failed` | A payment attempt failed. |
 | `payment.refunded` | Razorpay processed a refund. |
 
@@ -304,7 +361,7 @@ The service sends an HTTP `POST` with a JSON body:
         "amountMinor": 49900,
         "currency": "INR",
         "providerPaymentId": "pay_Nxxxxxxxx",
-        "customer": { "id": "…", "email": "asha@example.com", "name": "Asha Rao", "externalId": "user_42" },
+        "subscriber": { "id": "…", "email": "asha@example.com", "name": "Asha Rao", "externalId": "user_42" },
         "plan": { "id": "46344643-1d76-4c1f-af72-4bd95bd07cd8", "name": "Pro", "billingInterval": "monthly" },
         "subscription": {
             "status": "active",
@@ -317,11 +374,13 @@ The service sends an HTTP `POST` with a JSON body:
 
 | Event | Fields in `data` |
 |---|---|
-| `subscription.activated` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `customer`, `plan`, `subscription` |
-| `payment.failed` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `customer` |
-| `payment.refunded` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `customer`, `refundedAmountMinor`, `isFullRefund` |
+| `subscription.activated` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `subscriber`, `plan`, `subscription` |
+| `subscription.granted` | `planId`, `grantedBy`, `subscriber`, `plan`, `subscription` |
+| `subscription.cancelled` | `planId`, `reason`, `orderId`, `subscriber`, `plan`, `subscription` |
+| `payment.failed` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `subscriber` |
+| `payment.refunded` | `orderId`, `planId`, `amountMinor`, `currency`, `providerPaymentId`, `subscriber`, `refundedAmountMinor`, `isFullRefund` |
 
-`customer.externalId` is `null` if the customer paid on the hosted pricing page.
+`subscriber.externalId` is `null` if the subscriber paid on the hosted pricing page.
 
 ### Procedure D1: Verify the signature
 
@@ -395,7 +454,7 @@ def billing_events():
 
 ### Procedure D2: Process the event
 
-1. Find the user. Use `data.customer.externalId`. If it is `null`, use `data.customer.email`.
+1. Find the user. Use `data.subscriber.externalId`. If it is `null`, use `data.subscriber.email`.
 2. Make sure that you did not process an event with the same `id` before. If you did, send status `200` and stop.
 3. Do the change in your application. For example, for `subscription.activated`, give the user the features of `data.plan`.
 4. Record the event `id`.
@@ -423,7 +482,7 @@ After 8 attempts, the service stops. The dashboard cannot send a stopped event a
 
 ## Errors
 
-For all endpoints and fields, refer to [API reference](../api-reference/).
+For all requests and fields, refer to the [API reference](../api/).
 
 All errors from the `/v1` API have this format:
 

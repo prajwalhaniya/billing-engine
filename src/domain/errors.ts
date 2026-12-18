@@ -1,6 +1,6 @@
 export type BillingErrorCode =
     | "unauthenticated"
-    | "customer_email_required"
+    | "subscriber_email_required"
     | "unknown_plan"
     | "unknown_provider"
     | "order_not_found"
@@ -13,7 +13,7 @@ export type BillingErrorCode =
 
 const HTTP_STATUS_BY_CODE: Record<BillingErrorCode, number> = {
     unauthenticated: 401,
-    customer_email_required: 422,
+    subscriber_email_required: 422,
     unknown_plan: 400,
     unknown_provider: 404,
     order_not_found: 404,

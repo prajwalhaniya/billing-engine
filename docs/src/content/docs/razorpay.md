@@ -76,7 +76,7 @@ The service skips an event in these conditions:
 | Condition | Result |
 |---|---|
 | No order has the Razorpay order ID of the event. | The event is skipped. |
-| The paid amount or currency is different from the order. | The event is skipped. The customer gets no access. |
+| The paid amount or currency is different from the order. | The event is skipped. The subscriber gets no access. |
 | The event does not have a payment ID, an amount, or a currency. | The event is skipped. |
 
 For a skipped event, the service writes the cause in the `failure_reason` column. It sends status `200`, so Razorpay does not send the event again.

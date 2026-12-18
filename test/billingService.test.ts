@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PaymentHookContext } from "../src/domain/types.js";
-import { buildCustomer, buildWebhookEvent, createTestBillingService } from "./fakes.js";
+import { buildSubscriber, buildWebhookEvent, createTestBillingService } from "./fakes.js";
 
 const NO_HEADERS = {};
 const EMPTY_BODY = Buffer.from("{}");
@@ -10,7 +10,7 @@ describe("BillingService.createCheckout", () => {
     it("when the plan exists, charges the plan amount and stores a created order", async () => {
         const { service, provider, repository } = createTestBillingService();
 
-        const checkout = await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        const checkout = await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
 
         assert.equal(provider.createdOrders[0].amountMinor, 1499);
         assert.equal(provider.createdOrders[0].receipt, checkout.orderId);
@@ -21,7 +21,7 @@ describe("BillingService.createCheckout", () => {
     it("when the plan is unknown, throws unknown_plan without calling the provider", async () => {
         const { service, provider } = createTestBillingService();
 
-        await assert.rejects(service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "gold" }), {
+        await assert.rejects(service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "gold" }), {
             code: "unknown_plan",
         });
         assert.equal(provider.createdOrders.length, 0);
@@ -31,7 +31,7 @@ describe("BillingService.createCheckout", () => {
         const { service } = createTestBillingService();
 
         await assert.rejects(
-            service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro", providerName: "stripe" }),
+            service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro", providerName: "stripe" }),
             { code: "unknown_provider" },
         );
     });
@@ -43,7 +43,7 @@ describe("BillingService.handleWebhook", () => {
         const { service, provider, repository } = createTestBillingService({
             hooks: { onPaymentSucceeded: async (context) => void succeededOrders.push(context) },
         });
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
         provider.nextWebhookEvent = buildWebhookEvent({ type: "payment.succeeded" });
 
         const outcome = await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
@@ -59,7 +59,7 @@ describe("BillingService.handleWebhook", () => {
         const { service, provider } = createTestBillingService({
             hooks: { onPaymentSucceeded: async () => void successHookCalls++ },
         });
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
         provider.nextWebhookEvent = buildWebhookEvent({ providerEventId: "evt_1" });
 
         await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
@@ -78,7 +78,7 @@ describe("BillingService.handleWebhook", () => {
         const { service, provider } = createTestBillingService({
             hooks: { onPaymentSucceeded: async () => void successHookCalls++ },
         });
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
 
         provider.nextWebhookEvent = buildWebhookEvent({ providerEventName: "payment.captured" });
         await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
@@ -90,7 +90,7 @@ describe("BillingService.handleWebhook", () => {
 
     it("when the paid amount differs from the plan, leaves the order unpaid and records the reason", async () => {
         const { service, provider, repository } = createTestBillingService();
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
         provider.nextWebhookEvent = buildWebhookEvent({ amountMinor: 100 });
 
         const outcome = await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
@@ -111,7 +111,7 @@ describe("BillingService.handleWebhook", () => {
 
     it("when a failed payment is retried successfully, ends in paid", async () => {
         const { service, provider, repository } = createTestBillingService();
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
 
         provider.nextWebhookEvent = buildWebhookEvent({ type: "payment.failed", providerPaymentId: "pay_failed" });
         await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
@@ -128,7 +128,7 @@ describe("BillingService.handleWebhook", () => {
         const { service, provider, repository } = createTestBillingService({
             hooks: { onPaymentRefunded: async ({ refundedAmountMinor }) => void refundedAmounts.push(refundedAmountMinor) },
         });
-        await service.createCheckout({ customer: buildCustomer({ id: "user_1" }), planId: "pro" });
+        await service.createCheckout({ subscriber: buildSubscriber({ id: "user_1" }), planId: "pro" });
         provider.nextWebhookEvent = buildWebhookEvent({ type: "payment.succeeded" });
         await service.handleWebhook({ providerName: "fakepay", rawBody: EMPTY_BODY, headers: NO_HEADERS });
 
@@ -161,8 +161,8 @@ describe("BillingService.handleWebhook", () => {
 });
 
 describe("BillingService.getSubscriptionsByEmail", () => {
-    async function payAs(service: ReturnType<typeof createTestBillingService>["service"], customerId: string, email: string) {
-        await service.createCheckout({ customer: buildCustomer({ id: customerId, email }), planId: "pro" });
+    async function payAs(service: ReturnType<typeof createTestBillingService>["service"], subscriberId: string, email: string) {
+        await service.createCheckout({ subscriber: buildSubscriber({ id: subscriberId, email }), planId: "pro" });
     }
 
     function markAllPaid(repository: ReturnType<typeof createTestBillingService>["repository"]) {
@@ -172,7 +172,7 @@ describe("BillingService.getSubscriptionsByEmail", () => {
         }
     }
 
-    it("when the email has a paid order, reports an active subscription for that customer", async () => {
+    it("when the email has a paid order, reports an active subscription for that subscriber", async () => {
         const { service, repository } = createTestBillingService();
         await payAs(service, "user_1", "asha@example.com");
         markAllPaid(repository);
@@ -180,7 +180,7 @@ describe("BillingService.getSubscriptionsByEmail", () => {
         const matches = await service.getSubscriptionsByEmail("  Asha@Example.com ");
 
         assert.equal(matches.length, 1);
-        assert.equal(matches[0].customerId, "user_1");
+        assert.equal(matches[0].subscriberId, "user_1");
         assert.equal(matches[0].subscription.status, "active");
     });
 
@@ -191,7 +191,7 @@ describe("BillingService.getSubscriptionsByEmail", () => {
         assert.deepEqual(await service.getSubscriptionsByEmail("asha@example.com"), []);
     });
 
-    it("when two customer IDs paid with the same email, returns one match for each", async () => {
+    it("when two subscriber IDs paid with the same email, returns one match for each", async () => {
         const { service, repository } = createTestBillingService();
         await payAs(service, "user_1", "shared@example.com");
         await payAs(service, "user_2", "shared@example.com");
@@ -199,6 +199,6 @@ describe("BillingService.getSubscriptionsByEmail", () => {
 
         const matches = await service.getSubscriptionsByEmail("shared@example.com");
 
-        assert.deepEqual(matches.map((match) => match.customerId).sort(), ["user_1", "user_2"]);
+        assert.deepEqual(matches.map((match) => match.subscriberId).sort(), ["user_1", "user_2"]);
     });
 });

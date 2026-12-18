@@ -1,5 +1,5 @@
 import type { EntityManager } from "typeorm";
-import type { BillingOrder } from "../data-access/entities.js";
+import type { BillingOrder } from "../data-access/entities/billingOrderEntity.js";
 
 export type OrderStatus = "created" | "paid" | "failed" | "refunded";
 
@@ -25,7 +25,7 @@ export interface PlanSource {
     listPlans(): Promise<PlanCatalog>;
 }
 
-export interface BillingCustomer {
+export interface BillingSubscriber {
     id: string;
     email: string;
     name?: string;
@@ -33,7 +33,7 @@ export interface BillingCustomer {
 }
 
 export interface CheckoutRequest {
-    customer: BillingCustomer;
+    subscriber: BillingSubscriber;
     planId: string;
     providerName?: string;
 }
@@ -49,7 +49,7 @@ export interface CheckoutSession {
 
 export type SubscriptionStatus = "active" | "expired" | "none";
 
-export interface CustomerSubscription {
+export interface SubscriberSubscription {
     status: SubscriptionStatus;
     planId: string | null;
     orderId: string | null;
@@ -57,9 +57,9 @@ export interface CustomerSubscription {
     expiresAt: Date | null;
 }
 
-export interface CustomerSubscriptionMatch {
-    customerId: string;
-    subscription: CustomerSubscription;
+export interface SubscriberSubscriptionMatch {
+    subscriberId: string;
+    subscription: SubscriberSubscription;
 }
 
 export interface PaymentHookContext {

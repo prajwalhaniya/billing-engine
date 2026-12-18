@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { EntityManager } from "typeorm";
-import type { BillingEvent, BillingOrder } from "../src/data-access/entities.js";
+import type { BillingEvent } from "../src/data-access/entities/billingEventEntity.js";
+import type { BillingOrder } from "../src/data-access/entities/billingOrderEntity.js";
 import type { BillingRepository, LockedOrder, NewBillingOrder } from "../src/domain/BillingRepository.js";
 import { BillingService, type BillingServiceDependencies } from "../src/domain/BillingService.js";
 import { createCatalogPlanSource } from "../src/domain/catalogPlanSource.js";
 import { BillingError } from "../src/domain/errors.js";
-import type { BillingCustomer, BillingLogger } from "../src/domain/types.js";
+import { buildCursorPage, type CursorPage, type CursorPageRequest } from "../src/domain/pagination.js";
+import type { BillingSubscriber, BillingLogger } from "../src/domain/types.js";
 import type {
     CapturePaymentRequest,
     PaymentProvider,
@@ -39,23 +41,25 @@ export class InMemoryBillingRepository implements BillingRepository {
         return order;
     }
 
-    async findCustomerOrder(orderId: string, customerId: string): Promise<BillingOrder | null> {
-        return this.orders.find((order) => order.id === orderId && order.customerId === customerId) ?? null;
+    async findSubscriberOrder(orderId: string, subscriberId: string): Promise<BillingOrder | null> {
+        return this.orders.find((order) => order.id === orderId && order.subscriberId === subscriberId) ?? null;
     }
 
-    async listCustomerOrders(customerId: string, limit: number): Promise<BillingOrder[]> {
-        return this.orders
-            .filter((order) => order.customerId === customerId)
-            .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime())
-            .slice(0, limit);
+    async listSubscriberOrders(subscriberId: string, { limit, after }: CursorPageRequest): Promise<CursorPage<BillingOrder>> {
+        const isBeforeCursor = (order: BillingOrder) =>
+            !after || order.createdAt.getTime() < Date.parse(after.createdAt) || (order.createdAt.getTime() === Date.parse(after.createdAt) && order.id < after.id);
+        const newestFirst = this.orders
+            .filter((order) => order.subscriberId === subscriberId && isBeforeCursor(order))
+            .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime() || second.id.localeCompare(first.id));
+        return buildCursorPage(newestFirst.slice(0, limit + 1), limit, (order) => ({ createdAt: order.createdAt.toISOString(), id: order.id }));
     }
 
-    async findPaidCustomerOrders(customerId: string): Promise<BillingOrder[]> {
-        return this.orders.filter((order) => order.customerId === customerId && order.status === "paid");
+    async findPaidSubscriberOrders(subscriberId: string): Promise<BillingOrder[]> {
+        return this.orders.filter((order) => order.subscriberId === subscriberId && order.status === "paid");
     }
 
     async findPaidOrdersByEmail(email: string): Promise<BillingOrder[]> {
-        return this.orders.filter((order) => order.customerEmail === email && order.status === "paid");
+        return this.orders.filter((order) => order.subscriberEmail === email && order.status === "paid");
     }
 
     async recordEvent(provider: string, event: ProviderWebhookEvent): Promise<BillingEvent> {
@@ -136,7 +140,7 @@ export class FakeProvider implements PaymentProvider {
     }
 }
 
-export function buildCustomer(overrides: Partial<BillingCustomer> = {}): BillingCustomer {
+export function buildSubscriber(overrides: Partial<BillingSubscriber> = {}): BillingSubscriber {
     return { id: "user_1", email: "user_1@example.com", ...overrides };
 }
 

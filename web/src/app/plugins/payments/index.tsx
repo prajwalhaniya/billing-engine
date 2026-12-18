@@ -60,7 +60,7 @@ export default function PaymentsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Customer</TableHead>
+                                <TableHead>Subscriber</TableHead>
                                 <TableHead>App</TableHead>
                                 <TableHead>Plan</TableHead>
                                 <TableHead>Status</TableHead>
@@ -73,8 +73,8 @@ export default function PaymentsPage() {
                             {payments?.data.map((payment) => (
                                 <TableRow key={payment.orderId}>
                                     <TableCell>
-                                        <p className="font-medium">{payment.customerName ?? "—"}</p>
-                                        <p className="text-xs text-muted-foreground">{payment.customerEmail}</p>
+                                        <p className="font-medium">{payment.subscriberName ?? "—"}</p>
+                                        <p className="text-xs text-muted-foreground">{payment.subscriberEmail}</p>
                                     </TableCell>
                                     <TableCell>{payment.appName}</TableCell>
                                     <TableCell>{payment.planName ?? "Deleted plan"}</TableCell>

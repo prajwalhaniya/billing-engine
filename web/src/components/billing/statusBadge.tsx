@@ -8,6 +8,7 @@ const STATUS_STYLES: Record<OrderStatus | SubscriberStatus, { label: string; cla
     refunded: { label: "Refunded", className: "bg-amber-100 text-amber-700" },
     expired: { label: "Expired", className: "bg-amber-100 text-amber-700" },
     cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700" },
+    none: { label: "No plan", className: "bg-gray-100 text-gray-500" },
 };
 
 export function StatusBadge({ status }: { status: OrderStatus | SubscriberStatus }) {

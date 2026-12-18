@@ -1,12 +1,12 @@
 import type { IncomingHttpHeaders } from "node:http";
-import type { BillingCustomer, BillingEventType } from "../domain/types.js";
+import type { BillingSubscriber, BillingEventType } from "../domain/types.js";
 
 export interface ProviderOrderRequest {
     amountMinor: number;
     currency: string;
     receipt: string;
     notes: Record<string, string>;
-    customer: BillingCustomer;
+    subscriber: BillingSubscriber;
 }
 
 export interface ProviderOrder {

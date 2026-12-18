@@ -86,7 +86,7 @@ export default function OverviewPage() {
                         {overview.recentPayments.map((payment) => (
                             <div key={payment.orderId} className="flex items-center justify-between rounded-xl border p-3">
                                 <div>
-                                    <p className="font-medium">{payment.customerEmail ?? "Unknown customer"}</p>
+                                    <p className="font-medium">{payment.subscriberEmail ?? "Unknown subscriber"}</p>
                                     <p className="text-sm text-muted-foreground">
                                         {payment.appName} · {payment.planName ?? "Deleted plan"} · {formatDate(payment.paidAt ?? payment.createdAt)}
                                     </p>

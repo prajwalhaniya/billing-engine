@@ -30,7 +30,7 @@ export function IntegrationTab({ app, onKeyRotated }: { app: AppDetails; onKeyRo
     return (
         <div className="grid gap-8 lg:grid-cols-2">
             <div className="space-y-6">
-                <Section title="Hosted pricing page" description="Share this link, or link to it from your app. Customers pick a plan and pay with Razorpay.">
+                <Section title="Hosted pricing page" description="Share this link, or link to it from your app. Subscribers pick a plan and pay with Razorpay.">
                     <CopyField value={app.pricingPageUrl} />
                     <Button variant="outline" size="sm" asChild>
                         <a href={app.pricingPageUrl} target="_blank" rel="noreferrer">
@@ -81,7 +81,7 @@ export function IntegrationTab({ app, onKeyRotated }: { app: AppDetails; onKeyRo
   -H "Content-Type: application/json" \\
   -d '{
     "planId": "<plan id>",
-    "customer": {
+    "subscriber": {
       "email": "asha@example.com",
       "externalId": "<your user id>"
     }

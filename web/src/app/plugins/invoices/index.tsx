@@ -96,7 +96,7 @@ export default function InvoiceBuilder() {
             <Card>
                 <CardHeader>
                     <CardTitle>Invoice settings</CardTitle>
-                    <CardDescription>Customers get an invoice by email after each payment, for every app.</CardDescription>
+                    <CardDescription>Subscribers get an invoice by email after each payment, for every app.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-8">
                     {SECTIONS.map((section) => (

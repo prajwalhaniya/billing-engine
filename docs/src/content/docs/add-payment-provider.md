@@ -9,7 +9,7 @@ You change the adapter and the start code. You do not change the payment rules, 
 ## Limits of the current version
 
 - The service uses the first provider in the list for all checkouts. A checkout cannot select a different provider now.
-- The hosted pricing page opens the Razorpay widget. A different provider needs a change to `src/hub/pages/pricingPage.ts`.
+- The hosted pricing page opens the Razorpay widget. A different provider needs a change to `src/core/pages/pricingPage.ts`.
 
 ## The adapter interface
 
@@ -56,7 +56,7 @@ Verify the signature before you parse the body. If you parse first, the adapter 
     |---|---|
     | `payment.succeeded` | The provider got the full payment. |
     | `payment.failed` | A payment attempt failed. |
-    | `payment.refunded` | The provider returned money to the customer. |
+    | `payment.refunded` | The provider returned money to the subscriber. |
     | `payment.authorized` | The bank authorized the payment, but the provider did not capture it. |
     | `ignored` | All other events. |
 
@@ -76,9 +76,9 @@ Verify the signature before you parse the body. If you parse first, the adapter 
 ## Procedure 4: Register the adapter
 
 1. Export the class from `src/providers/<name>/index.ts`.
-2. Open `src/hub/config.ts`.
-3. Read the configuration of the new provider in `loadHubConfig`.
-4. Open `src/hub/main.ts`.
+2. Open `src/core/config.ts`.
+3. Read the configuration of the new provider in `loadServerConfig`.
+4. Open `src/core/main.ts`.
 5. Add the adapter to the `providers` list. The first adapter in the list gets all checkouts.
 6. Add the new variables to `.env.example`.
 

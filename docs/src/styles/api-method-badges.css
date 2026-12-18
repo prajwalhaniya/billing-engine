@@ -1,0 +1,61 @@
+/* HTTP method labels in the sidebar of the API reference, for example "GET". */
+
+:root {
+    --method-get: #58a6ff;
+    --method-post: #3fb950;
+    --method-put: #d29922;
+    --method-patch: #bc8cff;
+    --method-delete: #f85149;
+}
+
+:root[data-theme="light"] {
+    --method-get: #0969da;
+    --method-post: #1a7f37;
+    --method-put: #9a6700;
+    --method-patch: #8250df;
+    --method-delete: #cf222e;
+}
+
+.sidebar-content a:has(> .method-badge) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.sl-badge.method-badge {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.method-get {
+    color: var(--method-get);
+}
+
+.method-post {
+    color: var(--method-post);
+}
+
+.method-put {
+    color: var(--method-put);
+}
+
+.method-patch {
+    color: var(--method-patch);
+}
+
+.method-delete {
+    color: var(--method-delete);
+}
+
+.sidebar-content a[aria-current="page"] > .method-badge {
+    color: inherit;
+}

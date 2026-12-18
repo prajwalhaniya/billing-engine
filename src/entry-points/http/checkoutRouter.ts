@@ -2,17 +2,16 @@ import express, { type Request, type Router } from "express";
 import { z } from "zod";
 import type { BillingService } from "../../domain/BillingService.js";
 import { BillingError } from "../../domain/errors.js";
-import type { BillingCustomer, BillingLogger, CustomerSubscription } from "../../domain/types.js";
-import type { BillingOrder } from "../../data-access/entities.js";
+import { CursorPageQuery, toCursorPageRequest } from "../../domain/pagination.js";
+import type { BillingSubscriber, BillingLogger, SubscriberSubscription } from "../../domain/types.js";
+import type { BillingOrder } from "../../data-access/entities/billingOrderEntity.js";
 import { createBillingErrorHandler } from "./billingErrorHandler.js";
 
-export type CustomerResolver = (
+export type SubscriberResolver = (
     request: Request,
-) => Partial<BillingCustomer> | undefined | Promise<Partial<BillingCustomer> | undefined>;
+) => Partial<BillingSubscriber> | undefined | Promise<Partial<BillingSubscriber> | undefined>;
 
-const MAX_ORDERS_PER_PAGE = 50;
-
-const ResolvedCustomer = z.object({
+const ResolvedSubscriber = z.object({
     id: z.string().min(1),
     email: z.string().trim().toLowerCase().pipe(z.email()),
     name: z.string().trim().min(1).max(200).optional().catch(undefined),
@@ -29,7 +28,7 @@ const OrderParams = z.object({
 
 export function createCheckoutRouter(
     service: BillingService,
-    resolveCustomer: CustomerResolver,
+    resolveSubscriber: SubscriberResolver,
     logger: BillingLogger,
 ): Router {
     const router = express.Router();
@@ -40,28 +39,28 @@ export function createCheckoutRouter(
     });
 
     router.get("/me", async (request, response) => {
-        const customer = await requireCustomer(request, resolveCustomer);
-        const subscription = await service.getCustomerSubscription(customer.id);
-        response.json({ customer, subscription: toSubscriptionResponse(subscription) });
+        const subscriber = await requireSubscriber(request, resolveSubscriber);
+        const subscription = await service.getSubscriberSubscription(subscriber.id);
+        response.json({ subscriber, subscription: toSubscriptionResponse(subscription) });
     });
 
     router.get("/me/orders", async (request, response) => {
-        const customer = await requireCustomer(request, resolveCustomer);
-        const orders = await service.listCustomerOrders(customer.id, MAX_ORDERS_PER_PAGE);
-        response.json({ orders: orders.map(toOrderResponse) });
+        const subscriber = await requireSubscriber(request, resolveSubscriber);
+        const page = await service.listSubscriberOrders(subscriber.id, toCursorPageRequest(CursorPageQuery.parse(request.query)));
+        response.json({ orders: page.items.map(toOrderResponse), nextCursor: page.nextCursor });
     });
 
     router.post("/orders", async (request, response) => {
         const { planId, provider } = CreateCheckoutBody.parse(request.body);
-        const customer = await requireCustomer(request, resolveCustomer);
-        const checkout = await service.createCheckout({ customer, planId, providerName: provider });
+        const subscriber = await requireSubscriber(request, resolveSubscriber);
+        const checkout = await service.createCheckout({ subscriber, planId, providerName: provider });
         response.status(201).json(checkout);
     });
 
     router.get("/orders/:orderId", async (request, response) => {
         const { orderId } = OrderParams.parse(request.params);
-        const customer = await requireCustomer(request, resolveCustomer);
-        const order = await service.getCustomerOrder(orderId, customer.id);
+        const subscriber = await requireSubscriber(request, resolveSubscriber);
+        const order = await service.getSubscriberOrder(orderId, subscriber.id);
         response.json(toOrderResponse(order));
     });
 
@@ -69,20 +68,20 @@ export function createCheckoutRouter(
     return router;
 }
 
-async function requireCustomer(request: Request, resolveCustomer: CustomerResolver): Promise<BillingCustomer> {
-    const resolvedCustomer = await resolveCustomer(request);
-    if (!resolvedCustomer?.id) {
+async function requireSubscriber(request: Request, resolveSubscriber: SubscriberResolver): Promise<BillingSubscriber> {
+    const resolvedSubscriber = await resolveSubscriber(request);
+    if (!resolvedSubscriber?.id) {
         throw new BillingError("unauthenticated", "Sign in to manage payments");
     }
 
-    const parsedCustomer = ResolvedCustomer.safeParse(resolvedCustomer);
-    if (!parsedCustomer.success) {
-        throw new BillingError("customer_email_required", "Add a valid email address to your account to continue");
+    const parsedSubscriber = ResolvedSubscriber.safeParse(resolvedSubscriber);
+    if (!parsedSubscriber.success) {
+        throw new BillingError("subscriber_email_required", "Add a valid email address to your account to continue");
     }
-    return parsedCustomer.data;
+    return parsedSubscriber.data;
 }
 
-function toSubscriptionResponse(subscription: CustomerSubscription) {
+function toSubscriptionResponse(subscription: SubscriberSubscription) {
     return {
         ...subscription,
         isLifetime: subscription.status === "active" && subscription.expiresAt === null,

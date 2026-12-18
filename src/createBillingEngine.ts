@@ -7,7 +7,7 @@ import { BillingService } from "./domain/BillingService.js";
 import { createCatalogPlanSource } from "./domain/catalogPlanSource.js";
 import { BillingError } from "./domain/errors.js";
 import type { BillingHooks, BillingLogger, PlanCatalog } from "./domain/types.js";
-import { createCheckoutRouter, type CustomerResolver } from "./entry-points/http/checkoutRouter.js";
+import { createCheckoutRouter, type SubscriberResolver } from "./entry-points/http/checkoutRouter.js";
 import { createWebhookRouter } from "./entry-points/http/webhookRouter.js";
 import type { PaymentProvider } from "./providers/PaymentProvider.js";
 
@@ -15,7 +15,7 @@ export interface BillingEngineOptions {
     dataSource: DataSource;
     providers: PaymentProvider[];
     plans: PlanCatalog;
-    resolveCustomer: CustomerResolver;
+    resolveSubscriber: SubscriberResolver;
     hooks?: BillingHooks;
     logger?: BillingLogger;
     captureAuthorizedPayments?: boolean;
@@ -52,7 +52,7 @@ export function createBillingEngine(options: BillingEngineOptions): BillingEngin
 
     return {
         service,
-        checkoutRouter: createCheckoutRouter(service, options.resolveCustomer, logger),
+        checkoutRouter: createCheckoutRouter(service, options.resolveSubscriber, logger),
         webhookRouter: createWebhookRouter(service, logger),
     };
 }

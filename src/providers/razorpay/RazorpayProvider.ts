@@ -23,7 +23,7 @@ export class RazorpayProvider implements PaymentProvider {
         private readonly client: RazorpayClient = createRazorpayClient(config),
     ) {}
 
-    async createOrder({ amountMinor, currency, receipt, notes, customer }: ProviderOrderRequest): Promise<ProviderOrder> {
+    async createOrder({ amountMinor, currency, receipt, notes, subscriber }: ProviderOrderRequest): Promise<ProviderOrder> {
         const razorpayOrder = await this.callRazorpay(`create order ${receipt}`, () =>
             this.client.createOrder({ amount: amountMinor, currency, receipt, notes }),
         );
@@ -36,9 +36,9 @@ export class RazorpayProvider implements PaymentProvider {
                 amount: amountMinor,
                 currency,
                 prefill: {
-                    email: customer.email,
-                    ...(customer.name ? { name: customer.name } : {}),
-                    ...(customer.phone ? { contact: customer.phone } : {}),
+                    email: subscriber.email,
+                    ...(subscriber.name ? { name: subscriber.name } : {}),
+                    ...(subscriber.phone ? { contact: subscriber.phone } : {}),
                 },
             },
         };
